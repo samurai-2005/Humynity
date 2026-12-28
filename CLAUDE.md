@@ -7,15 +7,17 @@
 - Add `"use client";` at the top of any component or page using React hooks (`useState`, `useEffect`, `useRef`) or browser APIs.
 
 ## 2. Protected Backend Paths (DO NOT MODIFY OR DELETE)
-- `src/app/api/**` (all backend API endpoints, including `/api/dispatch`, `/api/escrow/*`, `/api/matching-sandbox`)
-- `src/lib/**` (including `src/lib/matching-engine.ts`)
+- `src/app/api/**` (all backend API endpoints, including `/api/dispatch` and `/api/escrow/*`)
+- `src/lib/matching-engine.ts`
+- `src/lib/supabase/**`
 - `scripts/**`
-- `src/app/matching-sandbox/page.tsx`
 - `.env.local` and `next.config.ts`
 
 ## 3. Allowed Frontend Merge Targets
 - `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`
 - `src/app/(auth)/**`, `src/app/client/**`, `src/app/worker/**`, `src/app/workspace/**`, `src/app/leaderboard/**`, `src/app/profile/**`, `src/app/dashboard/**`, `src/app/community/**`
+- `src/app/terms/**`, `src/app/buyer/**`, `src/app/expert/**`, `src/app/workplace/**`
+- `src/lib/types/**`, `src/lib/constants/**`
 - `src/components/**` and `public/**`
 
 ## 4. Exact Production Supabase Columns (Never Invent Column Names)
@@ -24,6 +26,6 @@
 
 ## 5. Mandatory Post-Edit Checks
 After every batch of file edits:
-1. Run `git diff --name-only` to verify ZERO files inside `src/app/api/` or `src/lib/` were touched.
+1. Run `git diff --name-only` to verify ZERO files inside `src/app/api/`, `src/lib/supabase/`, or `src/lib/matching-engine.ts` were touched.
 2. Run `npx tsc --noEmit` and fix all TypeScript errors before finishing.
 3. End your response with a concise summary of: (a) files created/updated, (b) new npm dependencies needed, and (c) exact `fetch("/api/...")` routes and JSON payloads used.

@@ -3,6 +3,9 @@
 import { useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { ParticipantsInfoPanel } from "@/components/workplace/ParticipantsInfoPanel";
+import { VideoIntegrationPanel } from "@/components/workplace/VideoIntegrationPanel";
+import { WorkplaceChatPanel } from "@/components/workplace/WorkplaceChatPanel";
 import { createClient } from "@/lib/supabase/client";
 
 interface Gig {
@@ -162,9 +165,9 @@ export default function WorkerWorkspacePage() {
 
   if (loading) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center text-muted-light dark:text-muted-dark">
+      <div className="min-h-[75vh] flex items-center justify-center text-[var(--text-secondary)]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-foreground-light dark:border-foreground-dark border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-[var(--border-hairline)] border-t-transparent rounded-full animate-spin" />
           <p className="text-sm">Connecting to Specialist Workspace...</p>
         </div>
       </div>
@@ -177,7 +180,7 @@ export default function WorkerWorkspacePage() {
         <h2 className="text-xl font-bold mb-2">Gig Not Found</h2>
         <button
           onClick={() => router.push("/worker/dashboard")}
-          className="h-10 px-6 rounded-pill bg-foreground-light dark:bg-foreground-dark text-canvas-light dark:text-canvas-dark font-medium text-sm"
+          className="h-10 px-6 rounded-pill bg-[var(--text-primary)] text-[var(--bg-canvas)] font-medium text-sm"
         >
           Return to Dashboard
         </button>
@@ -189,22 +192,22 @@ export default function WorkerWorkspacePage() {
   const isApproved = gig.status === "rated";
   const isDelivered = gig.status === "delivered";
   const isRevision = gig.status === "locked" && (gig.revision_count || 0) > 0;
-  const txnId = `TXN-HUM-${gig.id.slice(0, 8).toUpperCase()}-${Date.now().toString().slice(-4)}`;
+  const isAssignedSpecialist = currentWorkerId !== null && gig.worker_id === currentWorkerId;
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark py-8 px-6 text-foreground-light dark:text-foreground-dark">
+    <div className="min-h-screen bg-[var(--bg-canvas)] py-8 px-6 text-[var(--text-primary)]">
       <div className="max-w-5xl mx-auto space-y-6">
 
         {/* 1. TASK CANCELLED BANNER */}
         {isCancelled && (
-          <div className="p-8 bg-surface-light dark:bg-surface-dark border border-red-500/30 rounded-panel text-center space-y-4 animate-in fade-in">
-            <h2 className="text-2xl font-bold text-red-500">Gig Cancelled by Client</h2>
-            <p className="text-sm text-muted-light dark:text-muted-dark max-w-md mx-auto">
+          <div className="p-8 bg-[var(--bg-surface)] border border-[var(--brand-pink)]/40 rounded-panel text-center space-y-4 animate-in fade-in">
+            <h2 className="text-2xl font-bold text-[var(--brand-pink)]">Gig Cancelled by Client</h2>
+            <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto">
               The client chose to forfeit and cancel this gig. Your working capacity slot has been cleared and restored to <strong>1</strong>.
             </p>
             <button
               onClick={() => router.push("/worker/dashboard")}
-              className="h-11 px-8 rounded-pill bg-foreground-light dark:bg-foreground-dark text-canvas-light dark:text-canvas-dark font-medium text-sm"
+              className="h-11 px-8 rounded-pill bg-[var(--brand-blue)] text-[#0A0A0A] font-medium text-sm"
             >
               Return to Live Radar
             </button>
@@ -213,52 +216,45 @@ export default function WorkerWorkspacePage() {
 
         {/* 2. TASK APPROVED / SETTLEMENT RECEIPT */}
         {isApproved && (
-          <div className="bg-surface-light dark:bg-surface-dark p-8 rounded-panel border border-border-light dark:border-border-dark space-y-6 animate-in fade-in">
+          <div data-celebrate="true" className="bg-[var(--bg-surface)] p-8 rounded-panel border border-[var(--border-hairline)] space-y-6 animate-in fade-in">
             <div className="text-center space-y-2">
-              <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+              <div className="w-16 h-16 mx-auto rounded-full bg-[var(--brand-yellow)] border border-[var(--border-hairline)] text-[var(--text-primary)] flex items-center justify-center">
                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
               <h2 className="text-3xl font-bold">Task Approved!</h2>
-              <p className="text-sm text-muted-light dark:text-muted-dark">
+              <p className="text-sm text-[var(--text-secondary)]">
                 The client released the escrow funds for this project.
               </p>
             </div>
 
-            <div className="bg-canvas-light dark:bg-canvas-dark p-6 rounded-input border border-border-light dark:border-border-dark space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
-                <div className="p-4 border-b sm:border-b-0 sm:border-r border-border-light dark:border-border-dark">
-                  <span className="block text-xs uppercase text-muted-light dark:text-muted-dark">Rating</span>
-                  <div className="flex items-center justify-center gap-1 mt-1 text-amber-500 font-bold text-xl">
-                    <span>5.0</span>
-                    <span>★</span>
-                  </div>
-                </div>
-                <div className="p-4 border-b sm:border-b-0 sm:border-r border-border-light dark:border-border-dark">
-                  <span className="block text-xs uppercase text-muted-light dark:text-muted-dark">Settlement</span>
-                  <span className="block text-2xl font-bold font-mono text-emerald-500 mt-1">₹{gig.base_budget}</span>
+            <div className="bg-[var(--bg-canvas)] p-6 rounded-input border border-[var(--border-hairline)] space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-center">
+                <div className="p-4 border-b sm:border-b-0 sm:border-r border-[var(--border-hairline)]">
+                  <span className="block text-xs uppercase text-[var(--text-secondary)]">Settlement</span>
+                  <span className="block text-2xl font-bold font-mono text-[var(--text-primary)] bg-[var(--brand-yellow)] mt-1">₹{gig.base_budget}</span>
                 </div>
                 <div className="p-4">
-                  <span className="block text-xs uppercase text-muted-light dark:text-muted-dark">Processing</span>
+                  <span className="block text-xs uppercase text-[var(--text-secondary)]">Processing</span>
                   <span className="block text-sm font-semibold mt-1">Direct IMPS / UPI</span>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-border-light dark:border-border-dark flex flex-col sm:flex-row justify-between text-xs text-muted-light dark:text-muted-dark">
-                <span>Reference: <strong className="font-mono text-foreground-light dark:text-foreground-dark">{txnId}</strong></span>
-                <span>Destination: Verified RazorpayX Account</span>
+              <div className="pt-4 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row justify-between text-xs text-[var(--text-secondary)]">
+                <span>Gig ID: <strong className="font-mono text-[var(--text-primary)]">{gig.id}</strong></span>
+                <span>Destination: your linked payout account</span>
               </div>
             </div>
 
-            <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-panel flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+            <div className="p-4 bg-[var(--brand-blue)]/15 border border-[var(--brand-blue)] rounded-panel flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
               <div className="flex items-center gap-3">
                 <span className="text-lg">🏦</span>
                 <span>Verify your <strong>Bank Account</strong> and <strong>PAN Number</strong> to ensure direct automated settlements.</span>
               </div>
               <Link
                 href="/worker/settings/payouts"
-                className="font-semibold text-blue-600 hover:underline flex-shrink-0"
+                className="font-semibold text-[var(--brand-blue)] hover:underline flex-shrink-0"
               >
                 Payout Settings →
               </Link>
@@ -266,7 +262,7 @@ export default function WorkerWorkspacePage() {
 
             <button
               onClick={() => router.push("/worker/dashboard")}
-              className="w-full h-12 rounded-pill bg-foreground-light dark:bg-foreground-dark text-canvas-light dark:text-canvas-dark font-medium text-sm transition-transform active:scale-95"
+              className="w-full h-12 rounded-pill bg-[var(--brand-blue)] text-[#0A0A0A] font-medium text-sm transition-transform active:scale-95"
             >
               Back to Live Radar
             </button>
@@ -277,7 +273,7 @@ export default function WorkerWorkspacePage() {
         {!isApproved && !isCancelled && (
           <>
             {isRevision && (
-              <div className="bg-amber-500/10 border border-amber-500/30 p-4 rounded-panel flex items-center gap-3 text-amber-600 animate-in fade-in">
+              <div className="bg-[var(--brand-yellow)]/25 border border-[var(--border-hairline)] p-4 rounded-panel flex items-center gap-3 text-[var(--text-primary)] animate-in fade-in">
                 <div className="text-xs sm:text-sm">
                   <strong className="font-bold">Revision Round #{gig.revision_count} Active:</strong> The client requested modifications. Timer has restarted with <strong>50% duration ({(gig.time_limit_hours * 0.5).toFixed(1)} hrs)</strong>.
                 </div>
@@ -285,25 +281,25 @@ export default function WorkerWorkspacePage() {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="md:col-span-2 bg-surface-light dark:bg-surface-dark p-6 rounded-panel border border-border-light dark:border-border-dark flex flex-col justify-between">
+              <div className="md:col-span-2 bg-[var(--bg-surface)] p-6 rounded-panel border border-[var(--border-hairline)] flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <h1 className="text-2xl font-bold">{gig.title}</h1>
-                    <span className="px-3 py-0.5 rounded-pill text-xs font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                    <span className="px-3 py-0.5 rounded-pill text-xs font-bold uppercase tracking-wider bg-[var(--brand-blue)]/15 text-[var(--text-primary)] border border-[var(--brand-blue)]">
                       {isDelivered ? "Under Client Review" : isRevision ? "Revision Needed" : "In Progress"}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-light dark:text-muted-dark">
-                    Category: <span className="font-medium text-foreground-light dark:text-foreground-dark">{gig.primary_category}</span> • Total Window: {gig.time_limit_hours} Hours
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Category: <span className="font-medium text-[var(--text-primary)]">{gig.primary_category}</span> • Total Window: {gig.time_limit_hours} Hours
                   </p>
                 </div>
               </div>
 
-              <div className="bg-surface-light dark:bg-surface-dark p-6 rounded-panel border border-border-light dark:border-border-dark flex flex-col justify-center items-center text-center">
-                <span className="text-xs uppercase tracking-wider text-muted-light dark:text-muted-dark mb-1">
+              <div className="bg-[var(--bg-surface)] p-6 rounded-panel border border-[var(--border-hairline)] flex flex-col justify-center items-center text-center">
+                <span className="text-xs uppercase tracking-wider text-[var(--text-secondary)] mb-1">
                   {isDelivered ? "Timer Paused" : isRevision ? "Revision Window (50%)" : "Remaining Time"}
                 </span>
-                <span className={`text-3xl font-mono font-bold ${timeLeft < 1800 && !isDelivered ? "text-red-500" : "text-foreground-light dark:text-foreground-dark"}`}>
+                <span className={`text-3xl font-mono font-bold ${timeLeft < 1800 && !isDelivered ? "text-[var(--brand-pink)]" : "text-[var(--text-primary)]"}`}>
                   {isDelivered ? "Reviewing" : formattedTime}
                 </span>
               </div>
@@ -311,21 +307,23 @@ export default function WorkerWorkspacePage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="space-y-6">
-                <div className="bg-surface-light dark:bg-surface-dark p-6 rounded-panel border border-border-light dark:border-border-dark space-y-4">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <div className="bg-[var(--bg-surface)] p-6 rounded-panel border border-[var(--border-hairline)] space-y-4">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                     Task Specification
                   </h2>
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap text-muted-light dark:text-muted-dark">
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
                     {gig.description || "No specific instructions provided."}
                   </p>
 
-                  <div className="pt-4 border-t border-border-light dark:border-border-dark space-y-2">
-                    <span className="block text-xs text-muted-light dark:text-muted-dark">Required Skill Matrix</span>
+                  <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2">
+                    <span className="block text-xs text-[var(--text-secondary)]">Required Skill Matrix</span>
                     <div className="flex flex-wrap gap-2">
                       {gig.required_skills?.map((skill) => (
                         <span
                           key={skill}
-                          className="px-2.5 py-1 bg-canvas-light dark:bg-canvas-dark border border-border-light dark:border-border-dark rounded-pill text-xs font-medium"
+                          data-interactive="chip"
+                          data-accent="yellow"
+                          className="hover-chip px-2.5 py-1 bg-[var(--brand-yellow)] border border-[var(--border-hairline)] rounded-pill text-xs font-medium text-[var(--text-primary)]"
                         >
                           {skill}
                         </span>
@@ -334,35 +332,30 @@ export default function WorkerWorkspacePage() {
                   </div>
                 </div>
 
-                <div className="bg-surface-light dark:bg-surface-dark p-6 rounded-panel border border-border-light dark:border-border-dark space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-light dark:text-muted-dark">
-                    Escrow Locked
-                  </h3>
-                  <div className="flex justify-between text-sm py-1 border-b border-border-light dark:border-border-dark">
-                    <span className="text-muted-light dark:text-muted-dark">Base Budget</span>
-                    <span className="font-mono font-bold">₹{gig.base_budget}</span>
-                  </div>
-                  <div className="flex justify-between text-sm py-1">
-                    <span className="text-muted-light dark:text-muted-dark">Deposit Status</span>
-                    <span className="text-emerald-500 font-semibold">Held in Escrow</span>
-                  </div>
-                </div>
+                <ParticipantsInfoPanel
+                  currentRole="specialist"
+                  workerId={gig.worker_id}
+                  budget={gig.base_budget}
+                  escrowLabel="Held in Escrow"
+                  previewSubmitted={Boolean(gig.preview_file_url)}
+                  sourceSubmitted={Boolean(gig.source_file_url)}
+                />
               </div>
 
-              <div className="lg:col-span-2">
-                <div className="bg-surface-light dark:bg-surface-dark p-6 rounded-panel border border-border-light dark:border-border-dark space-y-6">
+              <div className="lg:col-span-2 space-y-6">
+                <div className="bg-[var(--bg-surface)] p-6 rounded-panel border border-[var(--border-hairline)] space-y-6">
                   {!isDelivered ? (
                     <>
-                      <div className="border-b border-border-light dark:border-border-dark pb-4">
+                      <div className="border-b border-[var(--border-hairline)] pb-4">
                         <h2 className="text-lg font-bold">{isRevision ? "Submit Revision Deliverable" : "Deliver Your Work"}</h2>
-                        <p className="text-xs text-muted-light dark:text-muted-dark">
-                          Submitting transfers preview assets to the client and restores your working capacity to 1[cite: 10].
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          Submitting transfers preview assets to the client and restores your working capacity to 1.
                         </p>
                       </div>
 
                       <form onSubmit={handleWorkerSubmit} className="space-y-5">
                         <div className="space-y-2">
-                          <label className="block text-xs font-semibold uppercase text-muted-light dark:text-muted-dark">
+                          <label className="block text-xs font-semibold uppercase text-[var(--text-secondary)]">
                             Preview / Watermarked Deliverable URL
                           </label>
                           <input
@@ -371,12 +364,12 @@ export default function WorkerWorkspacePage() {
                             value={previewUrl}
                             onChange={(e) => setPreviewUrl(e.target.value)}
                             required
-                            className="w-full h-11 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-sm focus:outline-none"
+                            className="w-full h-11 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm focus:outline-none focus:border-[var(--brand-blue)]"
                           />
                         </div>
 
                         <div className="space-y-2">
-                          <label className="block text-xs font-semibold uppercase text-muted-light dark:text-muted-dark">
+                          <label className="block text-xs font-semibold uppercase text-[var(--text-secondary)]">
                             Source Deliverable / Git Repository URL
                           </label>
                           <input
@@ -385,14 +378,14 @@ export default function WorkerWorkspacePage() {
                             value={sourceUrl}
                             onChange={(e) => setSourceUrl(e.target.value)}
                             required
-                            className="w-full h-11 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-sm focus:outline-none"
+                            className="w-full h-11 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm focus:outline-none focus:border-[var(--brand-blue)]"
                           />
                         </div>
 
                         <button
                           type="submit"
                           disabled={submitting}
-                          className="w-full h-12 rounded-pill bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm transition-transform active:scale-95 disabled:opacity-50"
+                          className="btn-tactile w-full h-12 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] font-medium text-sm disabled:opacity-50"
                         >
                           {submitting ? "Uploading Deliverables..." : "Submit Task & End Work"}
                         </button>
@@ -400,23 +393,30 @@ export default function WorkerWorkspacePage() {
                     </>
                   ) : (
                     <div className="p-8 text-center space-y-4 animate-in fade-in">
-                      <div className="w-14 h-14 mx-auto rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center animate-pulse">
+                      <div className="w-14 h-14 mx-auto rounded-full bg-[var(--brand-blue)]/15 text-[var(--brand-blue)] flex items-center justify-center animate-pulse">
                         <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                       </div>
                       <h3 className="text-xl font-bold">Awaiting Client Review</h3>
-                      <p className="text-xs text-muted-light dark:text-muted-dark max-w-md mx-auto">
-                        Your deliverables are currently being verified by the client[cite: 10]. The timer is paused, and your working capacity slot has been restored to <strong>1</strong> so you can accept other tasks[cite: 10].
+                      <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
+                        Your deliverables are currently being verified by the client. The timer is paused, and your working capacity slot has been restored to <strong>1</strong> so you can accept other tasks.
                       </p>
-                      <div className="p-4 bg-canvas-light dark:bg-canvas-dark rounded-input border border-border-light dark:border-border-dark text-left text-xs space-y-1">
-                        <span className="text-muted-light dark:text-muted-dark block font-semibold mb-1">Submitted Deliverable Links:</span>
-                        <div className="truncate text-blue-500">Preview: {gig.preview_file_url}</div>
-                        <div className="truncate text-blue-500">Source: {gig.source_file_url}</div>
+                      <div className="p-4 bg-[var(--bg-canvas)] rounded-input border border-[var(--border-hairline)] text-left text-xs space-y-1">
+                        <span className="text-[var(--text-secondary)] block font-semibold mb-1">Submitted Deliverable Links:</span>
+                        <div className="truncate text-[var(--brand-blue)]">Preview: {gig.preview_file_url}</div>
+                        <div className="truncate text-[var(--brand-blue)]">Source: {gig.source_file_url}</div>
                       </div>
                     </div>
                   )}
                 </div>
+
+                {isAssignedSpecialist && (
+                  <>
+                    <VideoIntegrationPanel />
+                    <WorkplaceChatPanel gigId={gig.id} currentRole="specialist" />
+                  </>
+                )}
               </div>
             </div>
           </>

@@ -94,47 +94,48 @@ export default function CategorySelectorPage() {
   const router = useRouter();
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark py-12 px-6 text-foreground-light dark:text-foreground-dark">
+    <div className="min-h-screen bg-[var(--bg-canvas)] py-12 px-6 text-[var(--text-primary)]">
       <div className="max-w-5xl mx-auto space-y-10">
         
         {/* Header */}
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">Select Work Category</h1>
-          <p className="text-sm text-muted-light dark:text-muted-dark">
+          <h1 className="text-3xl font-bold tracking-[-0.02em]">Select Work Category</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
             Choose what you need done. Tasks are matched to verified domain specialists under escrow protection.
           </p>
         </div>
 
         {/* FLAGSHIP HERO: VIBE-CODE DEBUGGING */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-blue-500/30 bg-gradient-to-r from-blue-600/10 via-indigo-600/5 to-transparent p-7 shadow-sm transition-all hover:border-blue-500/50">
+        <div data-interactive="card" data-reveal="true" className="animate-fade-up card-elevate relative overflow-hidden rounded-2xl border-2 border-[var(--brand-blue)] bg-gradient-to-r from-[var(--brand-blue-soft)] via-[var(--brand-yellow-soft)]/60 to-[var(--bg-surface)] p-7 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-blue-600 text-white text-[11px] font-bold uppercase tracking-wider shadow-sm">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-[var(--brand-yellow)] border border-[var(--border-ink)] text-[var(--text-primary)] text-[11px] font-bold uppercase tracking-wider shadow-sm">
                 <span>⚡ AI-Assisted Dev Special</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-pink)] animate-pulse" />
               </div>
               
-              <h2 className="text-2xl font-bold tracking-tight">
+              <h2 className="text-2xl font-bold tracking-[-0.02em]">
                 Vibe-Code Debugging & Hotfixes
               </h2>
               
-              <p className="text-xs text-muted-light dark:text-muted-dark leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Stuck in an AI hallucination loop? Terminal crashes, auth redirect issues, or broken state in Cursor, Claude, or v0. Includes our <strong>1-click diagnostic extractor prompt</strong>, automated environment triage, and optional <strong>1-on-1 live screen-share pairing</strong>.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 text-xs font-semibold pt-1">
-                <span className="text-blue-600 dark:text-blue-400">⏱️ Fix SLA: 15–45 Mins</span>
-                <span className="text-muted-light dark:text-muted-dark">•</span>
-                <span className="text-emerald-600 dark:text-emerald-400">🔒 Zero Leaked Secrets</span>
-                <span className="text-muted-light dark:text-muted-dark">•</span>
-                <span className="text-purple-600 dark:text-purple-400">🎙️ Voice & Screen-Share Available</span>
+                <span className="text-[var(--brand-blue)]">⏱️ Fix SLA: 15–45 Mins</span>
+                <span className="text-[var(--text-secondary)]">•</span>
+                <span className="text-[var(--text-primary)] underline decoration-[var(--brand-yellow)] decoration-2">🔒 Zero Leaked Secrets</span>
+                <span className="text-[var(--text-secondary)]">•</span>
+                <span className="text-[var(--text-primary)]">🎙️ Voice & Screen-Share Available</span>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => router.push("/client/post-job/vibe-debug")}
-              className="px-6 py-3.5 rounded-pill bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold uppercase tracking-wider whitespace-nowrap shadow-md shadow-blue-500/25 transition-transform active:scale-[0.98]"
+              data-interactive="button"
+              className="btn-tactile px-6 py-3.5 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] text-xs font-bold uppercase tracking-wider whitespace-nowrap shadow-sm shadow-[var(--brand-blue)]/25"
             >
               Start Vibe Triage →
             </button>
@@ -143,11 +144,11 @@ export default function CategorySelectorPage() {
 
         {/* 11 DOMAIN CATEGORIES GRID */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-border-light dark:border-border-dark pb-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               Standard Professional Domains (11 Categories)
             </h3>
-            <span className="text-xs text-muted-light dark:text-muted-dark">
+            <span className="text-xs text-[var(--text-secondary)]">
               Escrow Protected • Verified Specialists
             </span>
           </div>
@@ -160,29 +161,31 @@ export default function CategorySelectorPage() {
                 onClick={() =>
                   router.push(`/client/post-job/create?category=${encodeURIComponent(cat.title)}`)
                 }
-                className="flex flex-col justify-between text-left p-5 rounded-panel border border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark hover:border-blue-500/40 hover:shadow-md transition-all group"
+                data-interactive="card"
+                data-reveal="true"
+                className="card-elevate flex flex-col justify-between text-left p-5 rounded-panel border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] hover:border-[var(--brand-blue)] group"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-2xl">{cat.icon}</span>
-                    <span className="text-[11px] font-semibold text-muted-light dark:text-muted-dark group-hover:text-blue-600 transition-colors">
+                    <span className="text-[11px] font-semibold font-mono tabular-nums text-[var(--text-secondary)] group-hover:text-[var(--brand-blue)] transition-colors">
                       {cat.sla}
                     </span>
                   </div>
 
                   <div>
-                    <h4 className="text-sm font-bold group-hover:text-blue-600 transition-colors">
+                    <h4 className="text-sm font-bold group-hover:text-[var(--brand-blue)] transition-colors">
                       {cat.title}
                     </h4>
-                    <p className="text-xs text-muted-light dark:text-muted-dark mt-1 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2 leading-relaxed">
                       {cat.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-4 mt-3 border-t border-border-light dark:border-border-dark text-[11px] text-muted-light dark:text-muted-dark font-medium">
-                  <span>{cat.tagCount} Specialist Skills</span>
-                  <span className="text-blue-600 dark:text-blue-400 font-semibold group-hover:translate-x-0.5 transition-transform">
+                <div className="flex items-center justify-between pt-4 mt-3 border-t border-[var(--border-hairline)] text-[11px] text-[var(--text-secondary)] font-medium">
+                  <span className="font-mono tabular-nums">{cat.tagCount} Specialist Skills</span>
+                  <span className="text-[var(--brand-blue)] font-semibold group-hover:translate-x-0.5 transition-transform">
                     Post Task →
                   </span>
                 </div>

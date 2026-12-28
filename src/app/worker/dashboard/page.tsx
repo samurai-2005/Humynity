@@ -167,37 +167,37 @@ export default function WorkerDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark py-10 px-6 text-foreground-light dark:text-foreground-dark">
+    <div className="min-h-screen bg-[var(--bg-canvas)] py-10 px-6 text-[var(--text-primary)]">
       <div className="max-w-5xl mx-auto space-y-10">
 
         {/* TOP SECTION: LIVE GIG RADAR */}
         <div className="space-y-6">
-          <div className="flex justify-between items-end border-b border-border-light dark:border-border-dark pb-4">
+          <div className="flex justify-between items-end border-b border-[var(--border-hairline)] pb-4">
             <div>
               <h1 className="text-3xl font-bold tracking-tight">Live Gig Radar</h1>
-              <p className="text-muted-light dark:text-muted-dark text-xs mt-1">
+              <p className="text-[var(--text-secondary)] text-xs mt-1">
                 Tasks matching your skill matrix appear here in real time.
               </p>
             </div>
             <div className="flex items-center gap-3">
               <Link
                 href="/worker/settings/payouts"
-                className="h-9 px-4 rounded-pill border border-border-light dark:border-border-dark text-xs font-semibold hover:bg-surface-light dark:hover:bg-surface-dark flex items-center gap-1.5 transition-colors"
+                className="h-9 px-4 rounded-pill border border-[var(--border-ink)] text-xs font-semibold hover:bg-[var(--bg-subtle)] flex items-center gap-1.5 transition-colors"
               >
                 🏦 Payout KYC Settings
               </Link>
-              <span className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 text-emerald-500 rounded-pill text-xs font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span data-interactive="chip" data-accent="yellow" className="hover-chip flex items-center gap-2 px-3 py-1 bg-[var(--brand-yellow)] border border-[var(--border-ink)] text-[var(--text-primary)] rounded-pill text-xs font-semibold">
+                <span className="w-2 h-2 rounded-full bg-[var(--brand-pink)] animate-pulse" />
                 LISTENING
               </span>
             </div>
           </div>
 
           {activeGig ? (
-            <div className="p-8 bg-surface-light dark:bg-surface-dark rounded-panel border-2 border-blue-500 shadow-xl space-y-6 animate-in zoom-in-95">
+            <div data-interactive="card" data-reveal="true" className="card-elevate p-8 bg-[var(--bg-surface)] rounded-panel border-2 border-[var(--brand-blue)] shadow-xl space-y-6 animate-in zoom-in-95">
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="text-xs font-bold text-blue-500 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-[var(--brand-blue)] uppercase tracking-wider">
                     NEW EXCLUSIVE MATCH ({activeGig.matchScore}% FIT)
                   </span>
                   <h2 className="text-2xl font-bold mt-1">{activeGig.category} Task</h2>
@@ -205,21 +205,21 @@ export default function WorkerDashboardPage() {
                 <span className="text-3xl font-mono font-bold">₹{activeGig.budget}</span>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-border-light dark:border-border-dark">
+              <div className="flex items-center justify-between pt-4 border-t border-[var(--border-hairline)]">
                 <button
                   onClick={handleClaim}
                   disabled={claiming}
-                  className="h-12 px-8 rounded-pill bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-transform active:scale-95 disabled:opacity-50"
+                  className="btn-tactile h-12 px-8 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] font-semibold text-sm disabled:opacity-50"
                 >
                   {claiming ? "Claiming..." : "Accept Gig"}
                 </button>
-                <div className="w-12 h-12 rounded-full border-2 border-red-500 flex items-center justify-center font-mono font-bold text-red-500">
+                <div className="w-12 h-12 rounded-full border-2 border-[var(--brand-pink)] flex items-center justify-center font-mono font-bold text-[var(--brand-pink)]">
                   {countdown}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="p-16 border-2 border-dashed border-border-light dark:border-border-dark rounded-panel text-center text-muted-light dark:text-muted-dark text-sm">
+            <div className="p-16 border-2 border-dashed border-[var(--border-hairline)] rounded-panel text-center text-[var(--text-secondary)] text-sm">
               Waiting for incoming tasks matching your skill matrix...
             </div>
           )}
@@ -231,24 +231,24 @@ export default function WorkerDashboardPage() {
             <h2 className="text-xl font-bold">Task History & Earnings Ledger</h2>
             <button
               onClick={() => workerId && fetchHistory(workerId)}
-              className="text-xs text-muted-light dark:text-muted-dark hover:underline"
+              className="text-xs text-[var(--text-secondary)] hover:underline"
             >
               Refresh Table
             </button>
           </div>
 
           {loadingHistory ? (
-            <div className="p-8 text-center text-xs text-muted-light dark:text-muted-dark">
+            <div className="p-8 text-center text-xs text-[var(--text-secondary)]">
               Loading ledger...
             </div>
           ) : history.length === 0 ? (
-            <div className="p-8 text-center bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-panel text-xs text-muted-light dark:text-muted-dark">
+            <div className="p-8 text-center bg-[var(--bg-surface)] border border-[var(--border-ink)] rounded-panel text-xs text-[var(--text-secondary)]">
               No completed gigs recorded yet. Accept your first task from the radar above!
             </div>
           ) : (
-            <div className="overflow-x-auto bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-panel">
+            <div className="overflow-x-auto bg-[var(--bg-surface)] border border-[var(--border-ink)] rounded-panel">
               <table className="w-full text-left text-xs">
-                <thead className="bg-canvas-light dark:bg-canvas-dark text-muted-light dark:text-muted-dark uppercase tracking-wider font-semibold border-b border-border-light dark:border-border-dark">
+                <thead className="bg-[var(--bg-canvas)] text-[var(--text-secondary)] uppercase tracking-wider font-semibold border-b border-[var(--border-hairline)]">
                   <tr>
                     <th className="p-4">Date</th>
                     <th className="p-4">Gig Title</th>
@@ -258,25 +258,25 @@ export default function WorkerDashboardPage() {
                     <th className="p-4 text-right">Workspace</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-light dark:divide-border-dark">
+                <tbody className="divide-y divide-[var(--border-hairline)]">
                   {history.map((item) => (
-                    <tr key={item.id} className="hover:bg-surface-light/50 dark:hover:bg-surface-dark/50 transition-colors">
-                      <td className="p-4 text-muted-light dark:text-muted-dark">
+                    <tr key={item.id} className="hover:bg-[var(--bg-subtle)] transition-colors">
+                      <td className="p-4 text-[var(--text-secondary)]">
                         {new Date(item.created_at).toLocaleDateString()}
                       </td>
                       <td className="p-4 font-semibold">{item.title}</td>
-                      <td className="p-4 text-muted-light dark:text-muted-dark">{item.primary_category}</td>
+                      <td className="p-4 text-[var(--text-secondary)]">{item.primary_category}</td>
                       <td className="p-4 font-mono font-bold">₹{item.base_budget}</td>
                       <td className="p-4">
                         <span
                           className={`px-2.5 py-1 rounded-pill text-[10px] font-bold uppercase ${
                             item.status === "rated"
-                              ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"
+                              ? "bg-[var(--brand-yellow)] text-[var(--text-primary)] border border-[var(--border-ink)]"
                               : item.status === "delivered"
-                              ? "bg-blue-500/10 text-blue-500 border border-blue-500/20"
+                              ? "bg-[var(--brand-blue)]/15 text-[var(--text-primary)] border border-[var(--brand-blue)]"
                               : item.status === "cancelled"
-                              ? "bg-red-500/10 text-red-500 border border-red-500/20"
-                              : "bg-amber-500/10 text-amber-500 border border-amber-500/20"
+                              ? "bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] border border-[var(--brand-pink)]/40"
+                              : "bg-[var(--brand-yellow)]/40 text-[var(--text-primary)] border border-[var(--border-ink)]"
                           }`}
                         >
                           {item.status === "rated" ? "Approved" : item.status}
@@ -285,7 +285,7 @@ export default function WorkerDashboardPage() {
                       <td className="p-4 text-right">
                         <Link
                           href={`/workspace/${item.id}`}
-                          className="font-medium text-blue-600 hover:underline"
+                          className="font-medium text-[var(--brand-blue)] hover:underline"
                         >
                           Open Room →
                         </Link>

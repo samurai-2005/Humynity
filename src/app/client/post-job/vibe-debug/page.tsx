@@ -226,7 +226,7 @@ export default function VibeDebugPage() {
         modal: {
           ondismiss: () => setIsSubmitting(false),
         },
-        theme: { color: "#2563EB" },
+        theme: { color: "#00AEEF" },
       };
 
       const paymentObject = new (window as any).Razorpay(options);
@@ -238,24 +238,24 @@ export default function VibeDebugPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark py-12 px-6 text-foreground-light dark:text-foreground-dark">
+    <div className="min-h-screen bg-[var(--bg-canvas)] py-12 px-6 text-[var(--text-primary)]">
       <div className="max-w-4xl mx-auto space-y-8">
         
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-muted-light dark:text-muted-dark">
+        <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
           <button onClick={() => router.push("/client/post-job")} className="hover:underline">
             Categories
           </button>
           <span>/</span>
-          <span className="font-semibold text-foreground-light dark:text-foreground-dark">
+          <span className="font-semibold text-[var(--text-primary)]">
             ⚡ Vibe-Code Debugging
           </span>
         </div>
 
         {/* Step Indicator Header */}
-        <div className="border-b border-border-light dark:border-border-dark pb-4">
+        <div className="border-b border-[var(--border-hairline)] pb-4">
           <h1 className="text-2xl font-bold tracking-tight">Vibe-Code Emergency Triage</h1>
-          <p className="text-xs text-muted-light dark:text-muted-dark mt-1">
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
             {step === 1
               ? "Step 1: Extract Manifest & Run Gemini Architectural Triage"
               : "Step 2: Review Pre-filled Brief & Authorize Escrow"}
@@ -263,7 +263,7 @@ export default function VibeDebugPage() {
         </div>
 
         {errorMsg && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-input text-xs text-red-500 font-medium">
+          <div className="p-3 bg-[var(--brand-pink)]/10 border border-[var(--brand-pink)]/40 rounded-input text-xs text-[var(--brand-pink)] font-medium">
             {errorMsg}
           </div>
         )}
@@ -271,27 +271,27 @@ export default function VibeDebugPage() {
         {/* STEP 1: EXTRACTOR PROMPT */}
         {step === 1 && (
           <div className="space-y-6">
-            <div className="bg-surface-subtle-light dark:bg-surface-subtle-dark border border-border-light dark:border-border-dark rounded-panel p-6 space-y-3">
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-panel p-6 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--brand-blue)]">
                   1. Copy Diagnostic Extractor Prompt
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyPrompt}
-                  className="px-4 py-2 rounded-pill bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition-all"
+                  className="btn-tactile px-4 py-2 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] text-xs font-semibold shadow-sm transition-all"
                 >
                   {isCopied ? "✓ Copied!" : "Copy Extractor Prompt"}
                 </button>
               </div>
-              <p className="text-xs text-muted-light dark:text-muted-dark leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Paste this prompt into your current Cursor, Claude, or ChatGPT session. It instructs your AI assistant to dump the exact environment context, file paths, and terminal traces while scrubbing sensitive database passwords and API tokens.
               </p>
             </div>
 
             <form onSubmit={handleAnalyzeManifest} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   2. Paste Your Assistant&apos;s Response
                 </label>
                 <textarea
@@ -300,14 +300,14 @@ export default function VibeDebugPage() {
                   value={manifestText}
                   onChange={(e) => setManifestText(e.target.value)}
                   placeholder="Paste the generated Humynity manifest here..."
-                  className="w-full p-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-xs font-mono focus:outline-none focus:border-blue-500"
+                  className="w-full p-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-mono focus:outline-none focus:border-[var(--brand-blue)]"
                 />
               </div>
 
               {/* Informational Notice: Visible when a heavy manifest takes longer */}
               {isTakingLonger && analyzing && (
-                <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-input text-xs text-blue-600 dark:text-blue-400 font-medium animate-in fade-in flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping flex-shrink-0" />
+                <div className="p-3 bg-[var(--brand-blue)]/15 border border-[var(--brand-blue)] rounded-input text-xs text-[var(--text-primary)] font-medium animate-in fade-in flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[var(--brand-blue)] animate-ping flex-shrink-0" />
                   <span>
                     Heavy prompt detected. Complex logs and environment dependencies take more time to synthesize—please be patient, architectural triage is in progress.
                   </span>
@@ -318,7 +318,7 @@ export default function VibeDebugPage() {
                 <button
                   type="submit"
                   disabled={analyzing || manifestText.trim().length < 20}
-                  className="h-12 px-7 rounded-pill bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50 shadow-md shadow-blue-500/20 transition-all"
+                  className="btn-tactile h-12 px-7 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] text-xs font-bold uppercase tracking-wider disabled:opacity-50 shadow-md shadow-[var(--brand-blue)]/25 transition-all"
                 >
                   {analyzing
                     ? isTakingLonger
@@ -334,21 +334,21 @@ export default function VibeDebugPage() {
         {/* STEP 2: PREFILLED FORM & ESCROW HOLD */}
         {step === 2 && (
           <form onSubmit={handleAuthorizeAndLockEscrow} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-8 space-y-6 bg-surface-light dark:bg-surface-dark p-6 rounded-panel border border-border-light dark:border-border-dark shadow-sm">
+            <div className="lg:col-span-8 space-y-6 bg-[var(--bg-surface)] p-6 rounded-panel border border-[var(--border-hairline)] shadow-sm">
               
               {/* Triage Verdict Banner */}
               <div
                 className={`p-4 rounded-input border space-y-2 ${
                   executionMode === "live_workspace"
-                    ? "bg-amber-500/10 border-amber-500/25 text-foreground-light dark:text-foreground-dark"
-                    : "bg-blue-500/10 border-blue-500/25 text-foreground-light dark:text-foreground-dark"
+                    ? "bg-[var(--brand-yellow)]/30 border-[var(--border-hairline)] text-[var(--text-primary)]"
+                    : "bg-[var(--brand-blue)]/15 border-[var(--brand-blue)] text-[var(--text-primary)]"
                 }`}
               >
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider">
                   <span className="flex items-center gap-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        executionMode === "live_workspace" ? "bg-amber-500" : "bg-blue-500"
+                        executionMode === "live_workspace" ? "bg-[var(--brand-pink)]" : "bg-[var(--brand-blue)]"
                       }`}
                     />
                     AI Recommendation: {executionMode === "live_workspace" ? "1-on-1 Live Room" : "Async GitHub PR"}
@@ -360,22 +360,22 @@ export default function VibeDebugPage() {
                         executionMode === "live_workspace" ? "async_task" : "live_workspace"
                       )
                     }
-                    className="text-[11px] underline font-semibold text-muted-light dark:text-muted-dark hover:text-foreground-light dark:hover:text-foreground-dark"
+                    className="text-[11px] underline font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     Switch to {executionMode === "live_workspace" ? "Async PR" : "Live Room"}
                   </button>
                 </div>
-                <p className="text-xs text-muted-light dark:text-muted-dark leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   {modeRationale}
                 </p>
-                <div className="pt-2 border-t border-border-light dark:border-border-dark text-xs font-medium">
+                <div className="pt-2 border-t border-[var(--border-hairline)] text-xs font-medium">
                   👉 <strong>Next Step:</strong> {actionInstruction}
                 </div>
               </div>
 
               {/* Title */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Task Headline
                 </label>
                 <input
@@ -383,18 +383,18 @@ export default function VibeDebugPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full h-11 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-xs font-medium"
+                  className="w-full h-11 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-medium"
                 />
               </div>
 
               {/* GitHub Link (Optional for Live Screen Share) */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
-                  <label className="font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                  <label className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     GitHub Repo Link
                   </label>
                   {executionMode === "live_workspace" && (
-                    <span className="text-amber-500 font-semibold">Optional for Live Sessions</span>
+                    <span className="text-[var(--text-primary)] underline decoration-[var(--brand-yellow)] decoration-2 font-semibold">Optional for Live Sessions</span>
                   )}
                 </div>
                 <input
@@ -403,13 +403,13 @@ export default function VibeDebugPage() {
                   placeholder="https://github.com/username/project-repo"
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
-                  className="w-full h-11 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-xs font-mono"
+                  className="w-full h-11 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-mono"
                 />
               </div>
 
               {/* Technical Brief */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Sanitized Technical Brief
                 </label>
                 <textarea
@@ -417,20 +417,22 @@ export default function VibeDebugPage() {
                   rows={6}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full p-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-xs font-mono"
+                  className="w-full p-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-mono"
                 />
               </div>
 
               {/* Skills */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Detected Skills ({skills.length})
                 </label>
-                <div className="flex flex-wrap gap-2 p-2 bg-canvas-light dark:bg-canvas-dark rounded-input border border-border-light dark:border-border-dark">
+                <div className="flex flex-wrap gap-2 p-2 bg-[var(--bg-canvas)] rounded-input border border-[var(--border-hairline)]">
                   {skills.map((s) => (
                     <span
                       key={s}
-                      className="px-2.5 py-1 bg-blue-600 text-white rounded-pill text-[11px] font-semibold flex items-center gap-1.5"
+                      data-interactive="chip"
+                      data-accent="yellow"
+                      className="hover-chip px-2.5 py-1 bg-[var(--brand-yellow)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-pill text-[11px] font-semibold flex items-center gap-1.5"
                     >
                       {s}
                       <button
@@ -448,7 +450,7 @@ export default function VibeDebugPage() {
               {/* Budget & Time Limit */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Specialist Reward (₹)
                   </label>
                   <input
@@ -457,17 +459,17 @@ export default function VibeDebugPage() {
                     step="100"
                     value={baseBudget}
                     onChange={(e) => setBaseBudget(e.target.value)}
-                    className="w-full h-11 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-xs font-mono font-semibold"
+                    className="w-full h-11 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-mono font-semibold"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Delivery Window
                   </label>
                   <select
                     value={timeLimit}
                     onChange={(e) => setTimeLimit(e.target.value)}
-                    className="w-full h-11 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-xs font-medium"
+                    className="w-full h-11 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs font-medium"
                   >
                     <option value="1">1 Hour (Critical Fix)</option>
                     <option value="2">2 Hours (Standard)</option>
@@ -479,28 +481,28 @@ export default function VibeDebugPage() {
 
             {/* Right Column: Escrow Checkout Summary */}
             <div className="lg:col-span-4">
-              <div className="sticky top-6 bg-surface-light dark:bg-surface-dark rounded-panel border border-border-light dark:border-border-dark p-6 shadow-sm space-y-6">
+              <div data-interactive="card" data-reveal="true" className="card-elevate sticky top-6 bg-[var(--bg-surface)] rounded-panel border border-[var(--border-hairline)] p-6 shadow-sm space-y-6">
                 <div>
                   <h2 className="text-lg font-bold">Escrow Summary</h2>
-                  <p className="text-xs text-muted-light dark:text-muted-dark mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     100% protected until verified.
                   </p>
                 </div>
 
-                <div className="space-y-3 text-xs border-t border-b border-border-light dark:border-border-dark py-4">
+                <div className="space-y-3 text-xs border-t border-b border-[var(--border-hairline)] py-4">
                   <div className="flex justify-between items-center">
-                    <span className="text-muted-light dark:text-muted-dark">Specialist Reward</span>
+                    <span className="text-[var(--text-secondary)]">Specialist Reward</span>
                     <span className="font-mono font-medium">₹{parsedBudget.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-muted-light dark:text-muted-dark">Handling (12%)</span>
+                    <span className="text-[var(--text-secondary)]">Handling (12%)</span>
                     <span className="font-mono font-medium">₹{platformFee.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-muted-light dark:text-muted-dark">CGST + SGST (18%)</span>
+                    <span className="text-[var(--text-secondary)]">CGST + SGST (18%)</span>
                     <span className="font-mono font-medium">₹{(cgst + sgst).toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between items-center pt-3 border-t border-dashed border-border-light dark:border-border-dark text-sm font-bold">
+                  <div className="flex justify-between items-center pt-3 border-t border-dashed border-[var(--border-hairline)] text-sm font-bold">
                     <span>Total Authorization</span>
                     <span className="font-mono text-base">₹{totalPayable.toFixed(2)}</span>
                   </div>
@@ -509,7 +511,7 @@ export default function VibeDebugPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting || parsedBudget < 500}
-                  className="w-full h-12 rounded-pill bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider disabled:opacity-50 shadow-md shadow-blue-500/25"
+                  className="btn-tactile w-full h-12 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] font-bold text-xs uppercase tracking-wider disabled:opacity-50 shadow-md shadow-[var(--brand-blue)]/25"
                 >
                   {isSubmitting ? "Securing Escrow..." : "Lock Escrow & Dispatch Specialist"}
                 </button>

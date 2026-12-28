@@ -1,90 +1,92 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useMemo } from "react";
-import { createClient } from "@/lib/supabase/client";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { getLoginHref, getPostLoginPath } from "@/components/auth/redirect";
+import { RoleHeader } from "@/components/layout/RoleHeader";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 
+const AUTH_PATHS = ["/login", "/signup"];
+const PUBLIC_PATHS = ["/", "/terms"];
+const ROLE_AREAS = ["/client", "/worker", "/workspace", "/dashboard"];
+/** Server-side redirects only. They skip the guard because their destinations are guarded. */
+const REDIRECT_AREAS = ["/buyer", "/expert", "/workplace"];
+
+const isWithin = (pathname: string, areas: string[]) =>
+  areas.some((area) => pathname === area || pathname.startsWith(`${area}/`));
+
+/**
+ * Global shell and Supabase session guard:
+ * - signed-out visitors on a protected route are sent to /login
+ * - signed-in visitors on /login or /signup are sent into the app
+ */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
-  const [isChecking, setIsChecking] = useState(true);
+  const { status } = useAuth();
+  const wasSignedIn = useRef(false);
 
-  // Public pages accessible without an active session
-  const isLandingPage = pathname === "/";
-  const isAuthPage = pathname === "/login" || pathname === "/signup";
-  const isPublicPage = isLandingPage || isAuthPage;
+  const isAuthPage = AUTH_PATHS.includes(pathname);
+  const isPublicPage = PUBLIC_PATHS.includes(pathname);
+  const isRoleArea = isWithin(pathname, ROLE_AREAS);
+  const isRedirect = isWithin(pathname, REDIRECT_AREAS);
 
   useEffect(() => {
-    let isMounted = true;
+    if (status === "signed-in") {
+      wasSignedIn.current = true;
+      if (isAuthPage) router.replace(getPostLoginPath());
+      return;
+    }
+    if (status !== "signed-out" || isRedirect) return;
+    if (isAuthPage || isPublicPage) {
+      wasSignedIn.current = false;
+    } else {
+      // After an explicit sign-out, don't send the next user back to this page.
+      router.replace(
+        wasSignedIn.current
+          ? "/login"
+          : getLoginHref(`${window.location.pathname}${window.location.search}`)
+      );
+    }
+  }, [status, pathname, isAuthPage, isPublicPage, isRedirect, router]);
 
-    const enforceSecurityRouting = async () => {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
+  if (isRedirect) return <>{children}</>;
 
-        // If unauthenticated and trying to access a protected app route -> send to login
-        if (!session && !isPublicPage) {
-          router.replace("/login");
-          return;
-        }
+  if (isAuthPage) {
+    // Stay mounted while signed in: the forms may still be finishing their own post-login work.
+    return status === "loading" ? <FullPageSpinner /> : <>{children}</>;
+  }
 
-        // If already logged in and visiting login/signup -> forward to dashboard
-        if (session && isAuthPage) {
-          router.replace("/dashboard");
-          return;
-        }
+  if (!isPublicPage && status !== "signed-in") {
+    return <FullPageSpinner />;
+  }
 
-        if (isMounted) setIsChecking(false);
-      } catch (err) {
-        console.error("Auth security check error:", err);
-        if (isMounted) setIsChecking(false);
-      }
-    };
-
-    enforceSecurityRouting();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") {
-        router.replace("/login");
-      } else if (event === "SIGNED_IN" && isAuthPage) {
-        router.replace("/dashboard");
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
-  }, [pathname, isPublicPage, isAuthPage, router, supabase]);
-
-  if (isChecking) {
+  if (isRoleArea) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-canvas-light dark:bg-canvas-dark">
-        <div className="w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen w-full flex flex-col overflow-x-clip bg-white text-[#0A0A0A]">
+        <RoleHeader />
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col">
+          {children}
+        </main>
       </div>
     );
   }
 
-  // The public landing page renders its own tailored hero header & footer
-  if (isLandingPage) {
-    return <>{children}</>;
-  }
-
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between overflow-x-hidden relative bg-canvas-light dark:bg-canvas-dark text-foreground-light dark:text-foreground-dark antialiased">
-      {!isAuthPage && <Header />}
+    <div className="min-h-screen w-full flex flex-col overflow-x-clip bg-white text-[#0A0A0A]">
+      <SiteHeader />
+      <main className="flex-1 w-full flex flex-col">{children}</main>
+      <SiteFooter />
+    </div>
+  );
+}
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col">
-        {children}
-      </main>
-
-      {!isAuthPage && <Footer />}
+function FullPageSpinner() {
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center bg-white">
+      <div className="w-7 h-7 border-2 border-[#00AEEF] border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }

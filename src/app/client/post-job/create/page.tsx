@@ -653,7 +653,7 @@ function PostJobForm() {
           },
         },
         theme: {
-          color: "#2563EB",
+          color: "#00AEEF",
         },
       };
 
@@ -668,10 +668,10 @@ function PostJobForm() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark flex items-center justify-center p-6 text-foreground-light dark:text-foreground-dark">
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6 text-[var(--text-primary)]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-foreground-light dark:border-foreground-dark border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs uppercase tracking-wider text-muted-light dark:text-muted-dark font-medium">
+          <div className="w-8 h-8 border-2 border-[var(--border-ink)] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-medium">
             Verifying Session...
           </p>
         </div>
@@ -689,16 +689,16 @@ function PostJobForm() {
   const currentCategoryTemplates = OPTIONAL_TEMPLATES[category] || [];
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark py-12 px-6 text-foreground-light dark:text-foreground-dark relative">
+    <div className="min-h-screen bg-[var(--bg-canvas)] py-12 px-6 text-[var(--text-primary)] relative">
       <div className="max-w-[1040px] mx-auto relative z-10">
 
         {/* BREADCRUMB */}
-        <div className="flex items-center gap-2 text-xs text-muted-light dark:text-muted-dark mb-4">
+        <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] mb-4">
           <button onClick={() => router.push("/client/post-job")} className="hover:underline">
             Categories
           </button>
           <span>/</span>
-          <span className="font-semibold text-foreground-light dark:text-foreground-dark">
+          <span className="font-semibold text-[var(--text-primary)]">
             {category}
           </span>
         </div>
@@ -706,7 +706,7 @@ function PostJobForm() {
         {/* HEADER */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight mb-2">Get Work Done</h1>
-          <p className="text-muted-light dark:text-muted-dark text-sm">
+          <p className="text-[var(--text-secondary)] text-sm">
             Define your task requirements. A verified domain specialist will accept and deliver with quality protection.
           </p>
         </div>
@@ -714,17 +714,17 @@ function PostJobForm() {
         <form onSubmit={handlePostGig} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
           {/* LEFT COLUMN: TASK DETAILS */}
-          <div className="lg:col-span-8 space-y-6 bg-surface-light dark:bg-surface-dark p-8 rounded-panel border border-border-light dark:border-border-dark shadow-sm">
+          <div className="lg:col-span-8 space-y-6 bg-[var(--bg-surface)] p-8 rounded-panel border border-[var(--border-hairline)] shadow-sm">
 
             {/* DOMAIN CATEGORY */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Project Domain
               </label>
               <select
                 value={category}
                 onChange={handleCategoryChange}
-                className="w-full h-12 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark focus:outline-none focus:border-foreground-light dark:focus:border-foreground-dark transition-colors font-medium text-sm"
+                className="w-full h-12 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:border-[var(--brand-blue)] focus:ring-2 focus:ring-[var(--brand-blue)]/20 transition-colors font-medium text-sm"
               >
                 {Object.keys(CATEGORY_MAP).map((cat) => (
                   <option key={cat} value={cat}>
@@ -738,11 +738,11 @@ function PostJobForm() {
             {currentCategoryTemplates.length > 0 && (
               <div className="space-y-2 pt-1">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-muted-light dark:text-muted-dark font-medium">
+                  <span className="text-xs text-[var(--text-secondary)] font-medium">
                     Need a starting point? (Optional):
                   </span>
                   {activePresetLabel && (
-                    <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
+                    <span className="text-[11px] text-[var(--brand-blue)] font-semibold">
                       Applied: {activePresetLabel}
                     </span>
                   )}
@@ -755,10 +755,10 @@ function PostJobForm() {
                         key={template.label}
                         type="button"
                         onClick={() => applyPreset(template)}
-                        className={`px-3.5 py-1.5 rounded-pill text-xs font-medium border transition-all ${
+                        className={`hover-chip px-3.5 py-1.5 rounded-pill text-xs font-medium border transition-all ${
                           isSelected
-                            ? "bg-blue-600 text-white border-blue-600 shadow-sm font-semibold scale-[1.02]"
-                            : "border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark hover:border-blue-500 text-foreground-light dark:text-foreground-dark"
+                            ? "bg-[var(--brand-yellow)] text-[var(--text-primary)] border-[var(--border-ink)] shadow-sm font-semibold scale-[1.02]"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--brand-blue)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)]"
                         }`}
                       >
                         {template.label}
@@ -771,7 +771,7 @@ function PostJobForm() {
 
             {/* TASK TITLE */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Task Title
               </label>
               <input
@@ -780,13 +780,13 @@ function PostJobForm() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
-                className="w-full h-12 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark focus:outline-none focus:border-foreground-light dark:focus:border-foreground-dark transition-colors placeholder:text-muted-light dark:placeholder:text-muted-dark text-sm"
+                className="w-full h-12 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:border-[var(--brand-blue)] focus:ring-2 focus:ring-[var(--brand-blue)]/20 transition-colors placeholder:text-[var(--text-secondary)] text-sm"
               />
             </div>
 
             {/* DESCRIPTION */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Task Requirements & Scope
               </label>
               <textarea
@@ -794,18 +794,18 @@ function PostJobForm() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
-                className="w-full min-h-[140px] p-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark focus:outline-none focus:border-foreground-light dark:focus:border-foreground-dark transition-colors placeholder:text-muted-light dark:placeholder:text-muted-dark text-sm resize-y"
+                className="w-full min-h-[140px] p-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:border-[var(--brand-blue)] focus:ring-2 focus:ring-[var(--brand-blue)]/20 transition-colors placeholder:text-[var(--text-secondary)] text-sm resize-y"
               />
             </div>
 
             {/* BUDGET & TIME */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Specialist Budget (₹)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-light dark:text-muted-dark">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]">
                     ₹
                   </span>
                   <input
@@ -814,23 +814,23 @@ function PostJobForm() {
                     onChange={(e) => setBaseBudget(e.target.value)}
                     required
                     min="500"
-                    className="w-full h-12 pl-8 pr-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark focus:outline-none focus:border-foreground-light dark:focus:border-foreground-dark transition-colors text-sm font-semibold"
+                    className="w-full h-12 pl-8 pr-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:border-[var(--brand-blue)] focus:ring-2 focus:ring-[var(--brand-blue)]/20 transition-colors text-sm font-semibold"
                   />
                 </div>
-                <span className="text-[11px] text-muted-light dark:text-muted-dark">
+                <span className="text-[11px] text-[var(--text-secondary)]">
                   Minimum platform task: ₹500
                 </span>
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Expected Delivery Window
                 </label>
                 <select
                   value={timeLimit}
                   onChange={(e) => setTimeLimit(e.target.value)}
                   required
-                  className="w-full h-12 px-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark focus:outline-none focus:border-foreground-light dark:focus:border-foreground-dark transition-colors text-sm font-medium"
+                  className="w-full h-12 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:border-[var(--brand-blue)] focus:ring-2 focus:ring-[var(--brand-blue)]/20 transition-colors text-sm font-medium"
                 >
                   {hourOptions.map((hour) => (
                     <option key={hour} value={hour}>
@@ -842,17 +842,17 @@ function PostJobForm() {
             </div>
 
             {/* SKILLS SECTION */}
-            <div className="pt-4 border-t border-border-light dark:border-border-dark space-y-3">
+            <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Required Specialist Skills ({selectedSkills.length})
                   </label>
                   {selectedSkills.length > 0 && (
                     <button
                       type="button"
                       onClick={handleClearAllSkills}
-                      className="text-[11px] text-red-500 hover:text-red-600 font-semibold hover:underline"
+                      className="text-[11px] text-[var(--brand-pink)] hover:opacity-80 font-semibold hover:underline"
                     >
                       Clear All
                     </button>
@@ -861,23 +861,25 @@ function PostJobForm() {
                 <button
                   type="button"
                   onClick={() => setShowFullSkillCatalog(!showFullSkillCatalog)}
-                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-xs font-semibold text-[var(--brand-blue)] hover:underline"
                 >
                   {showFullSkillCatalog ? "Close Skill Browser" : "Browse All Skills"}
                 </button>
               </div>
 
               {/* Selected Pills */}
-              <div className="flex flex-wrap gap-2 min-h-[38px] p-2 bg-canvas-light dark:bg-canvas-dark rounded-input border border-border-light dark:border-border-dark items-center">
+              <div className="flex flex-wrap gap-2 min-h-[38px] p-2 bg-[var(--bg-canvas)] rounded-input border border-[var(--border-hairline)] items-center">
                 {selectedSkills.length === 0 ? (
-                  <span className="text-xs text-muted-light dark:text-muted-dark italic py-1">
+                  <span className="text-xs text-[var(--text-secondary)] italic py-1">
                     No skills attached yet. Select a template above or type below.
                   </span>
                 ) : (
                   selectedSkills.map((skill) => (
                     <span
                       key={skill}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-foreground-light text-canvas-light dark:bg-foreground-dark dark:text-canvas-dark text-xs font-medium shadow-sm"
+                      data-interactive="chip"
+                      data-accent="yellow"
+                      className="hover-chip inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[var(--brand-yellow)] text-[var(--text-primary)] border border-[var(--border-ink)] text-xs font-medium shadow-sm"
                     >
                       {skill}
                       <button
@@ -906,13 +908,13 @@ function PostJobForm() {
                       handleAddCustomSkill();
                     }
                   }}
-                  className="flex-1 h-10 px-3 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark text-xs focus:outline-none focus:border-foreground-light dark:focus:border-foreground-dark"
+                  className="flex-1 h-10 px-3 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs focus:outline-none focus:border-[var(--brand-blue)] focus:ring-2 focus:ring-[var(--brand-blue)]/20"
                 />
                 {skillSearchQuery.trim() && !isExactSkillMatch && (
                   <button
                     type="button"
                     onClick={handleAddCustomSkill}
-                    className="px-4 h-10 rounded-input bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 transition-colors whitespace-nowrap shadow-sm"
+                    className="px-4 h-10 rounded-input bg-[var(--brand-blue)] text-[#0A0A0A] text-xs font-semibold hover:opacity-90 transition-colors whitespace-nowrap shadow-sm"
                   >
                     + Add &quot;{skillSearchQuery.trim()}&quot;
                   </button>
@@ -921,8 +923,8 @@ function PostJobForm() {
 
               {/* Category Skill Search Matches */}
               {(skillSearchQuery.trim() || showFullSkillCatalog) && (
-                <div className="p-4 rounded-input border border-border-light dark:border-border-dark bg-canvas-light dark:bg-canvas-dark space-y-2 animate-in fade-in">
-                  <div className="flex justify-between items-center text-[11px] text-muted-light dark:text-muted-dark font-medium">
+                <div className="p-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] space-y-2 animate-in fade-in">
+                  <div className="flex justify-between items-center text-[11px] text-[var(--text-secondary)] font-medium">
                     <span>
                       {skillSearchQuery.trim()
                         ? `Matches in ${category}:`
@@ -937,10 +939,11 @@ function PostJobForm() {
                           key={skill}
                           type="button"
                           onClick={() => toggleSkill(skill)}
-                          className={`px-2.5 py-1 rounded-pill text-[11px] font-medium transition-colors border ${
+                          data-interactive="chip"
+                          className={`hover-chip px-2.5 py-1 rounded-pill text-[11px] font-medium transition-colors border ${
                             isSelected
-                              ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                              : "border-border-light dark:border-border-dark hover:bg-surface-light dark:hover:bg-surface-dark text-foreground-light dark:text-foreground-dark"
+                              ? "bg-[var(--brand-yellow)] text-[var(--text-primary)] border-[var(--border-ink)] shadow-sm"
+                              : "border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)]"
                           }`}
                         >
                           {skill} {isSelected ? "✓" : "+"}
@@ -955,46 +958,46 @@ function PostJobForm() {
 
           {/* RIGHT COLUMN: PAYMENT DETAILS */}
           <div className="lg:col-span-4">
-            <div className="sticky top-6 bg-surface-light dark:bg-surface-dark rounded-panel border border-border-light dark:border-border-dark p-6 shadow-sm space-y-6">
+            <div data-interactive="card" data-reveal="true" className="card-elevate sticky top-6 bg-[var(--bg-surface)] rounded-panel border border-[var(--border-hairline)] p-6 shadow-sm space-y-6">
               <div>
                 <h2 className="text-lg font-bold">Payment Details</h2>
-                <p className="text-xs text-muted-light dark:text-muted-dark mt-0.5">
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Itemized summary for your task authorization.
                 </p>
               </div>
 
               {/* ITEMIZATION */}
-              <div className="space-y-3 text-xs border-t border-b border-border-light dark:border-border-dark py-4">
+              <div className="space-y-3 text-xs border-t border-b border-[var(--border-hairline)] py-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-muted-light dark:text-muted-dark">Specialist Reward</span>
+                  <span className="text-[var(--text-secondary)]">Specialist Reward</span>
                   <span className="font-medium font-mono">₹{parsedBudget.toFixed(2)}</span>
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-muted-light dark:text-muted-dark">Platform & Quality Handling</span>
+                  <span className="text-[var(--text-secondary)]">Platform & Quality Handling</span>
                   <span className="font-medium font-mono">₹{platformFee.toFixed(2)}</span>
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-muted-light dark:text-muted-dark">Central GST (CGST 9%)</span>
+                  <span className="text-[var(--text-secondary)]">Central GST (CGST 9%)</span>
                   <span className="font-medium font-mono">₹{cgst.toFixed(2)}</span>
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-muted-light dark:text-muted-dark">State GST (SGST 9%)</span>
+                  <span className="text-[var(--text-secondary)]">State GST (SGST 9%)</span>
                   <span className="font-medium font-mono">₹{sgst.toFixed(2)}</span>
                 </div>
 
-                <div className="flex justify-between items-center pt-3 border-t border-dashed border-border-light dark:border-border-dark text-sm font-bold">
+                <div className="flex justify-between items-center pt-3 border-t border-dashed border-[var(--border-hairline)] text-sm font-bold">
                   <span>Total Amount Payable</span>
                   <span className="font-mono text-base">₹{totalPayable.toFixed(2)}</span>
                 </div>
               </div>
 
               {/* REASSURANCE BADGE */}
-              <div className="p-3.5 bg-canvas-light dark:bg-canvas-dark rounded-input border border-border-light dark:border-border-dark space-y-1.5 text-xs text-muted-light dark:text-muted-dark">
-                <div className="flex items-center gap-1.5 font-semibold text-foreground-light dark:text-foreground-dark">
-                  <svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="p-3.5 bg-[var(--brand-yellow-soft)] rounded-input border border-[var(--brand-yellow)] space-y-1.5 text-xs text-[var(--text-secondary)]">
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                  <svg className="w-4 h-4 text-[var(--text-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
                   <span>100% Protected Payment Hold</span>
@@ -1008,7 +1011,8 @@ function PostJobForm() {
               <button
                 type="submit"
                 disabled={isSubmitting || parsedBudget < 500 || selectedSkills.length === 0}
-                className="w-full h-12 rounded-pill bg-foreground-light text-canvas-light dark:bg-foreground-dark dark:text-canvas-dark font-semibold text-sm transition-transform active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+                data-interactive="button"
+                className="btn-tactile w-full h-12 rounded-pill bg-[var(--brand-blue)] text-[#0A0A0A] hover:opacity-90 font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-[var(--brand-blue)]/25"
               >
                 {isSubmitting ? "Securing Authorization..." : "Authorize & Match Specialist"}
               </button>
@@ -1024,10 +1028,10 @@ export default function PostJobCreatePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark flex items-center justify-center p-6 text-foreground-light dark:text-foreground-dark">
+        <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6 text-[var(--text-primary)]">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-2 border-foreground-light dark:border-foreground-dark border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs uppercase tracking-wider text-muted-light dark:text-muted-dark font-medium">
+            <div className="w-8 h-8 border-2 border-[var(--border-ink)] border-t-transparent rounded-full animate-spin" />
+            <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-medium">
               Loading Task Form...
             </p>
           </div>

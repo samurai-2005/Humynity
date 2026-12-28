@@ -64,10 +64,10 @@ export default function WorkerLayout({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark flex items-center justify-center p-6 text-foreground-light dark:text-foreground-dark">
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6 text-[var(--text-primary)]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs uppercase tracking-wider text-muted-light dark:text-muted-dark font-medium">
+          <div className="w-8 h-8 border-2 border-[var(--brand-blue)] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-medium">
             Verifying Specialist Clearance...
           </p>
         </div>

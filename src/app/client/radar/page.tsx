@@ -249,20 +249,20 @@ function RadarContent() {
 
   if (!gigId) {
     return (
-      <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark flex items-center justify-center p-6 text-foreground-light dark:text-foreground-dark">
-        <p className="text-sm text-muted-light dark:text-muted-dark">No task ID found in session.</p>
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6 text-[var(--text-primary)]">
+        <p className="text-sm text-[var(--text-secondary)]">No task ID found in session.</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark flex items-center justify-center p-6 text-foreground-light dark:text-foreground-dark relative">
-      <div className="w-full max-w-md bg-surface-light dark:bg-surface-dark rounded-panel p-8 shadow-xl border border-border-light dark:border-border-dark text-center relative z-10">
+    <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6 text-[var(--text-primary)] relative">
+      <div data-interactive="card" className="card-elevate w-full max-w-md bg-[var(--bg-surface)] rounded-panel p-8 shadow-xl shadow-black/[0.04] border border-[var(--border-hairline)] text-center relative z-10">
 
         {/* STATE 1: SPECIALISTS AT CAPACITY / UNMATCHED / REFUNDED */}
         {isExhausted ? (
-          <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 mx-auto bg-amber-500/10 text-amber-500 flex items-center justify-center rounded-full">
+          <div data-celebrate="true" className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 mx-auto bg-[var(--brand-yellow)] border border-[var(--border-ink)] text-[var(--text-primary)] flex items-center justify-center rounded-full">
               <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -270,13 +270,13 @@ function RadarContent() {
 
             <div>
               <h2 className="text-2xl font-bold tracking-tight">Specialists Currently Busy</h2>
-              <p className="text-muted-light dark:text-muted-dark text-sm mt-2 leading-relaxed">
+              <p className="text-[var(--text-secondary)] text-sm mt-2 leading-relaxed">
                 No verified specialists with this specific skillset are available right now.
               </p>
             </div>
 
-            <div className="p-4 bg-canvas-light dark:bg-canvas-dark rounded-input border border-border-light dark:border-border-dark text-xs text-muted-light dark:text-muted-dark leading-relaxed text-left">
-              <p className="font-semibold text-foreground-light dark:text-foreground-dark mb-1">
+            <div className="p-4 bg-[var(--bg-canvas)] rounded-input border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] leading-relaxed text-left">
+              <p className="font-semibold text-[var(--text-primary)] mb-1">
                 ✓ 100% Refund Initiated
               </p>
               Your payment authorization has been released. The full amount is returning to your original payment method.
@@ -284,7 +284,7 @@ function RadarContent() {
 
             <button
               onClick={() => router.push("/dashboard")}
-              className="w-full h-12 bg-foreground-light dark:bg-foreground-dark text-canvas-light dark:text-canvas-dark rounded-pill font-medium text-sm transition-transform active:scale-95"
+              className="w-full h-12 bg-[var(--text-primary)] text-[var(--bg-surface)] rounded-pill font-medium text-sm transition-transform active:scale-95"
             >
               Return to Home
             </button>
@@ -292,28 +292,28 @@ function RadarContent() {
 
         /* STATE 2: SPECIALIST MATCHED */
         ) : matchedWorker ? (
-          <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-20 h-20 mx-auto bg-emerald-500/10 text-emerald-500 flex items-center justify-center rounded-full">
+          <div data-celebrate="true" className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-20 h-20 mx-auto bg-[var(--brand-yellow)] border border-[var(--border-ink)] text-[var(--text-primary)] flex items-center justify-center rounded-full">
               <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
               </svg>
             </div>
             <div>
               <h2 className="text-2xl font-bold tracking-tight mb-2">Specialist Assigned!</h2>
-              <p className="text-muted-light dark:text-muted-dark text-sm leading-relaxed">
+              <p className="text-[var(--text-secondary)] text-sm leading-relaxed">
                 A verified domain expert accepted your task. Opening your private workspace room...
               </p>
             </div>
-            <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
+            <div className="w-8 h-8 border-2 border-[var(--brand-blue)] border-t-transparent rounded-full animate-spin mx-auto" />
           </div>
 
         /* STATE 3: ACTIVE SEARCH RADAR */
         ) : (
           <div className="space-y-8 animate-in fade-in duration-200">
             <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
-              <span className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
-              <div className="relative w-20 h-20 bg-blue-600 rounded-full flex items-center justify-center shadow-lg shadow-blue-500/30">
-                <svg className="w-9 h-9 text-white animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <span className="animate-radar-ring absolute inset-0 rounded-full bg-[var(--brand-blue)]/25" />
+              <div className="relative w-20 h-20 bg-[var(--brand-blue)] border border-[var(--border-ink)] rounded-full flex items-center justify-center shadow-lg shadow-[var(--brand-blue)]/30">
+                <svg className="w-9 h-9 text-[#0A0A0A] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
@@ -321,21 +321,21 @@ function RadarContent() {
 
             <div>
               <h2 className="text-2xl font-bold tracking-tight mb-2">Finding Your Specialist</h2>
-              <p className="text-muted-light dark:text-muted-dark text-sm min-h-[40px] flex items-center justify-center transition-all duration-300">
+              <p className="text-[var(--text-secondary)] text-sm min-h-[40px] flex items-center justify-center transition-all duration-300">
                 {SEARCH_STATUS_MESSAGES[statusMessageIndex]}
               </p>
             </div>
 
-            <div className="bg-canvas-light dark:bg-canvas-dark p-4 rounded-input border border-border-light dark:border-border-dark space-y-3 text-sm text-left">
+            <div className="bg-[var(--bg-canvas)] p-4 rounded-input border border-[var(--border-hairline)] space-y-3 text-sm text-left">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-medium uppercase tracking-wider text-muted-light dark:text-muted-dark">
+                <span className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
                   Matching Window
                 </span>
-                <span className="font-mono font-bold text-foreground-light dark:text-foreground-dark">
+                <span className="font-mono tabular-nums font-bold text-[var(--brand-pink)]">
                   {formatTime(totalTimeLeft)}
                 </span>
               </div>
-              <p className="text-xs text-muted-light dark:text-muted-dark leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Specialists receive exclusive windows to claim tasks based on expertise fit.
               </p>
             </div>
@@ -343,7 +343,7 @@ function RadarContent() {
             <button
               type="button"
               onClick={() => setShowCancelModal(true)}
-              className="w-full h-12 border border-border-light dark:border-border-dark text-muted-light dark:text-muted-dark hover:text-red-500 hover:border-red-500/30 rounded-pill font-medium text-sm transition-colors"
+              className="w-full h-12 border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--brand-pink)] hover:border-[var(--brand-pink)] rounded-pill font-medium text-sm transition-colors"
             >
               Cancel Task & Release Payment
             </button>
@@ -353,9 +353,9 @@ function RadarContent() {
 
       {/* CANCEL CONFIRMATION MODAL */}
       {showCancelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-sm bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-panel p-6 shadow-2xl text-center space-y-5">
-            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mx-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--text-primary)]/40 backdrop-blur-sm animate-in fade-in">
+          <div className="w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-panel p-6 shadow-2xl text-center space-y-5">
+            <div className="w-12 h-12 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center mx-auto">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -363,13 +363,13 @@ function RadarContent() {
 
             <div>
               <h3 className="text-lg font-bold">Cancel This Task?</h3>
-              <p className="text-xs text-muted-light dark:text-muted-dark mt-2 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] mt-2 leading-relaxed">
                 Cancelling will halt the search and immediately release the payment hold back to your account.
               </p>
             </div>
 
             {cancelError && (
-              <p className="text-xs text-red-500 bg-red-500/10 p-2 rounded-input">
+              <p className="text-xs text-[var(--brand-pink)] bg-[var(--brand-pink)]/10 p-2 rounded-input">
                 {cancelError}
               </p>
             )}
@@ -379,7 +379,7 @@ function RadarContent() {
                 type="button"
                 onClick={() => setShowCancelModal(false)}
                 disabled={cancelling}
-                className="flex-1 h-11 border border-border-light dark:border-border-dark rounded-pill text-xs font-semibold hover:bg-surface-light dark:hover:bg-surface-dark transition-colors disabled:opacity-50"
+                className="flex-1 h-11 border border-[var(--border-hairline)] rounded-pill text-xs font-semibold hover:bg-[var(--bg-subtle)] transition-colors disabled:opacity-50"
               >
                 Keep Searching
               </button>
@@ -387,7 +387,7 @@ function RadarContent() {
                 type="button"
                 onClick={handleConfirmCancel}
                 disabled={cancelling}
-                className="flex-1 h-11 bg-red-600 hover:bg-red-500 text-white rounded-pill text-xs font-semibold transition-colors disabled:opacity-50"
+                className="flex-1 h-11 bg-[var(--brand-pink)] hover:opacity-90 text-[var(--bg-surface)] rounded-pill text-xs font-semibold transition-colors disabled:opacity-50"
               >
                 {cancelling ? "Releasing..." : "Yes, Cancel"}
               </button>
@@ -403,7 +403,7 @@ export default function ClientRadarPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark flex items-center justify-center text-sm text-muted-light dark:text-muted-dark">
+        <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center text-sm text-[var(--text-secondary)]">
           Connecting to matching engine...
         </div>
       }
