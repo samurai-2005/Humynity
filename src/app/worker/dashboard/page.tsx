@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { getAuthHeaders } from "@/components/auth/api-headers";
 import { createClient } from "@/lib/supabase/client";
 
 interface IncomingGig {
@@ -194,7 +195,7 @@ export default function WorkerDashboardPage() {
     try {
       const res = await fetch("/api/claim", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders(supabase),
         body: JSON.stringify({
           gigId: activeGig.gigId,
           workerId: workerId,

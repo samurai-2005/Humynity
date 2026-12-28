@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing gigId parameter" }, { status: 400 });
     }
 
-    // 1. Fetch Gig Record (including title, description, and time_limit_hours for semantic & track routing)
+    // 1. Fetch Gig Record
     const isOrderId = typeof gigId === "string" && gigId.startsWith("order_");
     let gigQuery = supabase
       .from("gigs")
@@ -151,32 +151,49 @@ export async function POST(req: Request) {
     const elapsedSeconds = Math.floor((Date.now() - searchStartTime) / 1000);
     const remainingSeconds = 300 - elapsedSeconds;
 
-    // HARD CUTOFF RULE: Cannot provide a full compulsory 60 seconds if less than 60s remain
     if (remainingSeconds < 60) {
       return await expireGig(
         `Global search window limit reached (${elapsedSeconds}s elapsed, only ${remainingSeconds}s remaining. Less than compulsory 60s).`
       );
     }
 
-    // 3. Fetch all active specialists (excluding poster)
+    // 3. Fetch active, KYC-verified specialists with linked payout accounts (excluding poster)
     const { data: allWorkers, error: workersErr } = await supabase
       .from("workers")
       .select(
-        "worker_id, categories, skills, tier, capacity, tasks_completed, is_online, terms_accepted, standing, test_score, rating_avg, is_pan_verified"
+        "worker_id, categories, skills, tier, capacity, tasks_completed, is_online, terms_accepted, standing, test_score, rating_avg, is_pan_verified, razorpay_fund_account_id"
       )
       .eq("terms_accepted", true)
       .eq("is_online", true)
+      .eq("is_pan_verified", true)
+      .not("razorpay_fund_account_id", "is", null)
       .gt("capacity", 0)
       .neq("worker_id", posterId);
 
     if (workersErr || !allWorkers || allWorkers.length === 0) {
-      return await expireGig("Zero specialists currently online in the platform.");
+      return await expireGig(
+        "Zero KYC-verified specialists with linked payout accounts are currently online."
+      );
     }
 
-    // Optional safe enrichment from profiles table (never blocks dispatch if schema differs)
+    const eligibleWorkers = allWorkers.filter(
+      (w) =>
+        w.is_pan_verified === true &&
+        Boolean(w.razorpay_fund_account_id) &&
+        w.standing !== "suspended" &&
+        w.standing !== "banned"
+    );
+
+    if (eligibleWorkers.length === 0) {
+      return await expireGig(
+        "Zero eligible KYC-verified specialists are currently online."
+      );
+    }
+
+    // Optional safe enrichment from profiles table
     const profileMap = new Map<string, { full_name?: string; city?: string }>();
     try {
-      const workerIds = allWorkers.map((w) => w.worker_id);
+      const workerIds = eligibleWorkers.map((w) => w.worker_id);
       const { data: profilesData } = await supabase
         .from("profiles")
         .select("id, full_name, city")
@@ -191,8 +208,7 @@ export async function POST(req: Request) {
       // Ignore profile enrichment errors
     }
 
-    // Map live Supabase worker rows into WorkerRecord format
-    const normalizedWorkers: WorkerRecord[] = allWorkers.map((w) => {
+    const normalizedWorkers: WorkerRecord[] = eligibleWorkers.map((w) => {
       const prof = profileMap.get(w.worker_id);
       return {
         worker_id: w.worker_id,
@@ -226,7 +242,7 @@ export async function POST(req: Request) {
       posterId,
       declinedWorkerIds: declinedIds,
       minScoreThreshold: 70,
-      requirePanVerified: process.env.REQUIRE_PAN_KYC_FOR_RADAR === "true",
+      requirePanVerified: true,
       useGemini: true,
     });
 
