@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import {
+  rankSpecialists,
+  parseArrayField,
+  WorkerRecord,
+} from "@/lib/matching-engine";
 
 // Supabase Admin client with Service Role to bypass RLS for dispatch operations
 const supabase = createClient(
@@ -7,17 +12,6 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { persistSession: false } }
 );
-
-function parseArrayField(field: any): string[] {
-  if (!field) return [];
-  if (Array.isArray(field)) return field;
-  try {
-    const parsed = typeof field === "string" ? JSON.parse(field) : field;
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return typeof field === "string" ? [field] : [];
-  }
-}
 
 async function broadcastToWorker(workerId: string, payload: any): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
@@ -56,22 +50,6 @@ async function broadcastToWorker(workerId: string, payload: any): Promise<boolea
   });
 }
 
-interface CandidateMatch {
-  worker_id: string;
-  tier: string;
-  tasks_completed: number;
-  matchScore: number;
-}
-
-const TIER_WEIGHT: Record<string, number> = {
-  standard: 1,
-  T1: 1,
-  T2: 2,
-  T3: 3,
-  T4: 4,
-  expert: 4,
-};
-
 export async function POST(req: Request) {
   try {
     const { gigId, jobCategory, jobSkills, jobTier, paymentId } = await req.json();
@@ -80,11 +58,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing gigId parameter" }, { status: 400 });
     }
 
-    // 1. Fetch Gig Record
+    // 1. Fetch Gig Record (including title, description, and time_limit_hours for semantic & track routing)
     const isOrderId = typeof gigId === "string" && gigId.startsWith("order_");
     let gigQuery = supabase
       .from("gigs")
-      .select("id, poster_id, base_budget, primary_category, required_skills, status, worker_id, created_at, search_started_at, declined_worker_ids, dispatch_round, razorpay_payment_id");
+      .select(
+        "id, poster_id, title, description, time_limit_hours, base_budget, primary_category, required_skills, status, worker_id, created_at, search_started_at, declined_worker_ids, dispatch_round, razorpay_payment_id"
+      );
 
     if (isOrderId) {
       gigQuery = gigQuery.eq("razorpay_order_id", gigId);
@@ -101,15 +81,15 @@ export async function POST(req: Request) {
 
     const realGigId = gigRecord.id;
     const category = jobCategory || gigRecord.primary_category || "Code Review";
-    const skillsToMatch = jobSkills || gigRecord.required_skills || [];
+    const requiredSkills = parseArrayField(jobSkills || gigRecord.required_skills);
     const realBudget = Number(gigRecord.base_budget) || 0;
+    const durationHours = Number(gigRecord.time_limit_hours) || 2;
     const posterId = gigRecord.poster_id;
 
     // Helper: Safely expire gig with fallback if custom columns are missing
     const expireGig = async (reason: string) => {
       console.log(`[Dispatcher] Expiring gig ${realGigId}: ${reason}`);
 
-      // Attempt full update
       const { error: fullUpdateErr } = await supabase
         .from("gigs")
         .update({
@@ -120,16 +100,21 @@ export async function POST(req: Request) {
         })
         .eq("id", realGigId);
 
-      // Fallback: If custom columns are missing in schema cache, update status directly
       if (fullUpdateErr) {
-        console.warn("[Dispatcher] Full expire update failed, executing fallback status update:", fullUpdateErr.message);
+        console.warn(
+          "[Dispatcher] Full expire update failed, executing fallback status update:",
+          fullUpdateErr.message
+        );
         const { error: fallbackErr } = await supabase
           .from("gigs")
           .update({ status: "unmatched" })
           .eq("id", realGigId);
 
         if (fallbackErr) {
-          console.error("[Dispatcher Fatal Error] Could not update gig status to unmatched:", fallbackErr);
+          console.error(
+            "[Dispatcher Fatal Error] Could not update gig status to unmatched:",
+            fallbackErr
+          );
         }
       }
 
@@ -176,7 +161,9 @@ export async function POST(req: Request) {
     // 3. Fetch all active specialists (excluding poster)
     const { data: allWorkers, error: workersErr } = await supabase
       .from("workers")
-      .select("worker_id, categories, skills, tier, capacity, tasks_completed, is_online, terms_accepted")
+      .select(
+        "worker_id, categories, skills, tier, capacity, tasks_completed, is_online, terms_accepted, standing, test_score, rating_avg, is_pan_verified"
+      )
       .eq("terms_accepted", true)
       .eq("is_online", true)
       .gt("capacity", 0)
@@ -186,75 +173,81 @@ export async function POST(req: Request) {
       return await expireGig("Zero specialists currently online in the platform.");
     }
 
-    // 4. Filter already offered/declined specialists and check 70%+ match
-    const declinedIds: string[] = parseArrayField(gigRecord.declined_worker_ids);
-    const requiredSkills: string[] = Array.isArray(skillsToMatch) ? skillsToMatch : [skillsToMatch];
-    const candidateMatches: CandidateMatch[] = [];
+    // Optional safe enrichment from profiles table (never blocks dispatch if schema differs)
+    const profileMap = new Map<string, { full_name?: string; city?: string }>();
+    try {
+      const workerIds = allWorkers.map((w) => w.worker_id);
+      const { data: profilesData } = await supabase
+        .from("profiles")
+        .select("id, full_name, city")
+        .in("id", workerIds);
 
-    for (const worker of allWorkers) {
-      if (declinedIds.includes(worker.worker_id)) continue;
-
-      const categories = parseArrayField(worker.categories);
-      const skills = parseArrayField(worker.skills);
-
-      if (!categories.includes(category)) continue;
-
-      const matchingSkillCount = requiredSkills.filter((reqSkill) =>
-        skills.some((wSkill) => wSkill.trim().toLowerCase() === reqSkill.trim().toLowerCase())
-      ).length;
-
-      const overlapPercentage =
-        requiredSkills.length > 0
-          ? Math.round((matchingSkillCount / requiredSkills.length) * 100)
-          : 100;
-
-      if (overlapPercentage >= 70) {
-        candidateMatches.push({
-          worker_id: worker.worker_id,
-          tier: worker.tier || "standard",
-          tasks_completed: Number(worker.tasks_completed) || 0,
-          matchScore: overlapPercentage,
-        });
+      if (Array.isArray(profilesData)) {
+        for (const p of profilesData) {
+          profileMap.set(p.id, { full_name: p.full_name, city: p.city });
+        }
       }
+    } catch {
+      // Ignore profile enrichment errors
     }
 
-    // If 0 specialists meet the match threshold or candidate queue is exhausted
-    if (candidateMatches.length === 0) {
+    // Map live Supabase worker rows into WorkerRecord format
+    const normalizedWorkers: WorkerRecord[] = allWorkers.map((w) => {
+      const prof = profileMap.get(w.worker_id);
+      return {
+        worker_id: w.worker_id,
+        role: "expert",
+        name: prof?.full_name || w.worker_id,
+        city: prof?.city || "India",
+        categories: w.categories,
+        skills: w.skills,
+        tier: w.tier || "standard",
+        onboarding_score: Number(w.test_score) || 0,
+        rating_avg: Number(w.rating_avg) || 5.0,
+        standing: w.standing || "good",
+        is_pan_verified: Boolean(w.is_pan_verified),
+        capacity: Number(w.capacity) || 0,
+        tasks_completed: Number(w.tasks_completed) || 0,
+        is_online: Boolean(w.is_online),
+        terms_accepted: Boolean(w.terms_accepted),
+      };
+    });
+
+    // 4. Run Smart Matching Engine (Domain Gate + Gemini 3.8-Flash / Fallback + Onboarding Score Tie-Breaker)
+    const declinedIds: string[] = parseArrayField(gigRecord.declined_worker_ids);
+    const matchResult = await rankSpecialists(normalizedWorkers, {
+      title: gigRecord.title || `${category} Task`,
+      description: gigRecord.description || "",
+      category,
+      requiredSkills,
+      budgetInr: realBudget,
+      durationHours,
+      jobTier,
+      posterId,
+      declinedWorkerIds: declinedIds,
+      minScoreThreshold: 70,
+      requirePanVerified: process.env.REQUIRE_PAN_KYC_FOR_RADAR === "true",
+      useGemini: true,
+    });
+
+    if (matchResult.ranked.length === 0) {
       return await expireGig("No eligible specialists available with 70%+ skill match.");
     }
 
-    // 5. Rank Candidates (Tier & Skill Quality)
-    const isHighTierGig = realBudget >= 5000 || jobTier === "T4" || jobTier === "T3";
-    let eligibleCandidates = [...candidateMatches];
-
-    if (isHighTierGig) {
-      eligibleCandidates.sort((a, b) => {
-        const tierDiff = (TIER_WEIGHT[b.tier] || 1) - (TIER_WEIGHT[a.tier] || 1);
-        if (tierDiff !== 0) return tierDiff;
-        if (b.tasks_completed !== a.tasks_completed) return b.tasks_completed - a.tasks_completed;
-        return b.matchScore - a.matchScore;
-      });
-    } else {
-      eligibleCandidates.sort((a, b) => {
-        if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
-        return a.tasks_completed - b.tasks_completed;
-      });
-    }
-
-    const bestCandidate = eligibleCandidates[0];
+    const bestCandidate = matchResult.ranked[0];
 
     // Exactly 60 seconds from right now
     const dispatchExpiry = new Date(Date.now() + 60 * 1000).toISOString();
     const updatedDeclined = [...declinedIds, bestCandidate.worker_id];
 
-    // 6. Persist offer to Supabase with fallback
+    // 5. Persist offer to Supabase with fallback
     const { error: offerErr } = await supabase
       .from("gigs")
       .update({
         status: "searching",
         candidate_worker_id: bestCandidate.worker_id,
         dispatch_expires_at: dispatchExpiry,
-        match_score: bestCandidate.matchScore,
+        match_score: bestCandidate.smartScore,
         declined_worker_ids: updatedDeclined,
         dispatch_round: (gigRecord.dispatch_round || 0) + 1,
       })
@@ -268,16 +261,19 @@ export async function POST(req: Request) {
         .eq("id", realGigId);
     }
 
-    // 7. Alert worker
+    // 6. Alert top-ranked specialist exclusively via Realtime
     console.log(
-      `[Dispatcher] Round ${(gigRecord.dispatch_round || 0) + 1}: Dispatched to ${bestCandidate.worker_id} (strict 60s timer).`
+      `[Dispatcher] Round ${(gigRecord.dispatch_round || 0) + 1} (${matchResult.scoringEngineUsed}): Dispatched to ${bestCandidate.worker_id} [Match: ${bestCandidate.smartScore}%, Onboarding: ${bestCandidate.onboardingScore}/100] (strict 60s timer).`
     );
 
     await broadcastToWorker(bestCandidate.worker_id, {
       gigId: realGigId,
+      title: gigRecord.title || `${category} Task`,
       category,
       budget: realBudget,
-      matchScore: bestCandidate.matchScore,
+      matchScore: bestCandidate.smartScore,
+      onboardingScore: bestCandidate.onboardingScore,
+      rationale: bestCandidate.rationale,
       expiresAt: dispatchExpiry,
     });
 
@@ -286,7 +282,12 @@ export async function POST(req: Request) {
       status: "dispatched",
       gigId: realGigId,
       candidateWorkerId: bestCandidate.worker_id,
-      matchScore: bestCandidate.matchScore,
+      matchScore: bestCandidate.smartScore,
+      onboardingScore: bestCandidate.onboardingScore,
+      tier: bestCandidate.tier,
+      scoringEngineUsed: matchResult.scoringEngineUsed,
+      jobType: matchResult.jobType,
+      qualifiedCount: matchResult.ranked.length,
       remainingSeconds,
     });
   } catch (error: any) {
