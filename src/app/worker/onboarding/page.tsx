@@ -17,6 +17,8 @@ import {
   type SkillTestQuestion,
   type SkillTestResult,
 } from "@/components/onboarding/skill-test";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/components/auth/api-headers";
 import { createClient } from "@/lib/supabase/client";
 
 // The 11 Master Categories and their complete skill dictionaries
@@ -76,10 +78,10 @@ const PROGRESS_STEPS: Array<{ label: string; steps: OnboardingStep[] }> = [
   { label: "Payout KYC", steps: ["kyc"] },
 ];
 
-async function postJson(url: string, body: unknown): Promise<void> {
+async function postJson(supabase: SupabaseClient, url: string, body: unknown): Promise<void> {
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: await getAuthHeaders(supabase),
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => null);
@@ -237,7 +239,7 @@ export default function WorkerOnboarding() {
       categories: selectedCategories,
       skills: selectedSkills,
       capacity: 1,
-      is_online: true,
+      is_online: false, // Stays off until PAN and payout setup both succeed.
       standing: "good",
       tier: calculateTier(selectedCategories.length, selectedSkills.length),
       terms_accepted: true,
@@ -252,9 +254,17 @@ export default function WorkerOnboarding() {
 
   const handleKycSubmit = async ({ panNumber, payoutMethod, details }: PayoutKycValues) => {
     const workerId = await saveWorkerProfile();
-    await postJson("/api/worker/verify-pan", { workerId, panNumber });
+    await postJson(supabase, "/api/worker/verify-pan", { workerId, panNumber });
     // payout-setup overwrites the stored PAN, so it must always receive panNumber too.
-    await postJson("/api/worker/payout-setup", { workerId, panNumber, payoutMethod, details });
+    await postJson(supabase, "/api/worker/payout-setup", { workerId, panNumber, payoutMethod, details });
+
+    const { error: onlineError } = await supabase
+      .from("workers")
+      .update({ is_online: true })
+      .eq("worker_id", workerId);
+    // KYC is already saved, so don't ask for it again: the dashboard toggle can still turn radar on.
+    if (onlineError) console.error("[Onboarding] Go online error:", onlineError);
+
     setActivated("with-kyc");
   };
 
@@ -619,8 +629,8 @@ export default function WorkerOnboarding() {
               </h2>
               <p className="text-xs text-[var(--text-secondary)] mt-2 leading-relaxed">
                 {activated === "with-kyc"
-                  ? "Your PAN and payout account are linked. Head to your Live Radar to receive task invitations."
-                  : "Your expertise has been recorded. To receive live task invitations on your Live Radar and withdraw earnings, you must link your Bank/UPI and PAN details."}
+                  ? "Your PAN and payout account are linked. Task invitations arrive on your Live Radar while it is online."
+                  : "Your expertise has been recorded. Your radar stays offline until you link your Bank/UPI and PAN details. After that, you can turn it on from your dashboard."}
               </p>
             </div>
 

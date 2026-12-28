@@ -22,6 +22,12 @@ interface HistoricalGig {
   delivered_at: string | null;
 }
 
+interface RadarStatus {
+  is_online: boolean | null;
+  is_pan_verified: boolean | null;
+  razorpay_fund_account_id: string | null;
+}
+
 export default function WorkerDashboardPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -32,6 +38,13 @@ export default function WorkerDashboardPage() {
   const [claiming, setClaiming] = useState(false);
   const [history, setHistory] = useState<HistoricalGig[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [radar, setRadar] = useState<RadarStatus | null>(null);
+  const [radarError, setRadarError] = useState<string | null>(null);
+  const [togglingRadar, setTogglingRadar] = useState(false);
+
+  const isOnline = radar?.is_online === true;
+  const kycComplete = radar?.is_pan_verified === true && Boolean(radar.razorpay_fund_account_id);
+  const isListening = isOnline && kycComplete;
 
   const activeGigRef = useRef<IncomingGig | null>(null);
   activeGigRef.current = activeGig;
@@ -92,16 +105,53 @@ export default function WorkerDashboardPage() {
       if (user) {
         setWorkerId(user.id);
         fetchHistory(user.id);
-        checkForActiveDispatch(user.id);
+
+        const { data, error } = await supabase
+          .from("workers")
+          .select("is_online, is_pan_verified, razorpay_fund_account_id")
+          .eq("worker_id", user.id)
+          .maybeSingle();
+
+        if (error || !data) {
+          console.error("[Worker Dashboard] Radar status error:", error);
+          setRadarError("We couldn't load your radar status. Please refresh the page.");
+        } else {
+          setRadar(data as RadarStatus);
+        }
       }
     }
 
     initWorker();
-  }, [supabase, fetchHistory, checkForActiveDispatch]);
+  }, [supabase, fetchHistory]);
 
-  // 4. Realtime Broadcast & Postgres Table Listener
+  const handleToggleRadar = async () => {
+    if (!workerId || !radar || (!isOnline && !kycComplete)) return;
+    setTogglingRadar(true);
+    setRadarError(null);
+
+    // Reads the row back, because an update blocked by row-level security returns no error.
+    const { data, error } = await supabase
+      .from("workers")
+      .update({ is_online: !isOnline })
+      .eq("worker_id", workerId)
+      .select("is_online, is_pan_verified, razorpay_fund_account_id")
+      .maybeSingle();
+
+    if (error || !data) {
+      console.error("[Worker Dashboard] Radar toggle error:", error);
+      setRadarError("We couldn't update your radar. Please try again.");
+    } else {
+      setRadar(data as RadarStatus);
+    }
+    setTogglingRadar(false);
+  };
+
+  // 4. Realtime Broadcast & Postgres Table Listener (only while online with KYC complete)
   useEffect(() => {
-    if (!workerId) return;
+    if (!workerId || !isListening) return;
+
+    // Pick up an offer that was already open before this page started listening
+    checkForActiveDispatch(workerId);
 
     // A. Listen for instant WebSocket broadcasts
     const broadcastChannel = supabase
@@ -122,7 +172,7 @@ export default function WorkerDashboardPage() {
       supabase.removeChannel(broadcastChannel);
       clearInterval(pollInterval);
     };
-  }, [workerId, supabase, checkForActiveDispatch]);
+  }, [workerId, isListening, supabase, checkForActiveDispatch]);
 
   // 5. Countdown timer for incoming match
   useEffect(() => {
@@ -172,26 +222,85 @@ export default function WorkerDashboardPage() {
 
         {/* TOP SECTION: LIVE GIG RADAR */}
         <div className="space-y-6">
-          <div className="flex justify-between items-end border-b border-[var(--border-hairline)] pb-4">
+          <div className="flex flex-wrap justify-between items-end gap-4 border-b border-[var(--border-hairline)] pb-4">
             <div>
               <h1 className="text-3xl font-bold tracking-tight">Live Gig Radar</h1>
               <p className="text-[var(--text-secondary)] text-xs mt-1">
                 Tasks matching your skill matrix appear here in real time.
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/worker/settings/payouts"
                 className="h-9 px-4 rounded-pill border border-[var(--border-ink)] text-xs font-semibold hover:bg-[var(--bg-subtle)] flex items-center gap-1.5 transition-colors"
               >
                 🏦 Payout KYC Settings
               </Link>
-              <span data-interactive="chip" data-accent="yellow" className="hover-chip flex items-center gap-2 px-3 py-1 bg-[var(--brand-yellow)] border border-[var(--border-ink)] text-[var(--text-primary)] rounded-pill text-xs font-semibold">
-                <span className="w-2 h-2 rounded-full bg-[var(--brand-pink)] animate-pulse" />
-                LISTENING
-              </span>
+              {radar && (
+                <>
+                  <span
+                    role="status"
+                    className={`flex items-center gap-2 px-3 py-1 border border-[var(--border-ink)] text-[var(--text-primary)] rounded-pill text-xs font-semibold ${
+                      isListening ? "bg-[var(--brand-yellow)]" : "bg-[var(--bg-surface)]"
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        isListening ? "bg-[var(--brand-pink)] animate-pulse" : "bg-[var(--text-secondary)]"
+                      }`}
+                    />
+                    {isListening ? "LISTENING" : isOnline ? "PAUSED" : "OFFLINE"}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOnline}
+                    aria-label="Online radar"
+                    aria-describedby={kycComplete ? undefined : "radar-kyc-banner"}
+                    onClick={handleToggleRadar}
+                    disabled={togglingRadar || (!isOnline && !kycComplete)}
+                    className={`relative w-12 h-7 shrink-0 rounded-full border-[1.5px] border-[var(--border-ink)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      isOnline ? "bg-[var(--brand-blue)]" : "bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1/2 left-1 w-4 h-4 -translate-y-1/2 rounded-full bg-[var(--text-primary)] transition-transform ${
+                        isOnline ? "translate-x-5" : ""
+                      }`}
+                    />
+                  </button>
+                </>
+              )}
             </div>
           </div>
+
+          {radarError && (
+            <p role="alert" className="p-4 rounded-input bg-[var(--brand-pink)]/10 text-xs font-semibold text-[var(--brand-pink)]">
+              {radarError}
+            </p>
+          )}
+
+          {radar && !kycComplete && (
+            <div
+              id="radar-kyc-banner"
+              className="p-4 bg-[var(--brand-yellow)]/25 border border-[var(--border-ink)] rounded-panel flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+            >
+              <p>
+                <strong>{isOnline ? "Your radar is paused." : "Your radar is offline."}</strong>{" "}
+                {radar.is_pan_verified
+                  ? "Link a payout account to receive tasks."
+                  : radar.razorpay_fund_account_id
+                  ? "Verify your PAN to receive tasks."
+                  : "Verify your PAN and link a payout account to receive tasks."}
+              </p>
+              <Link
+                href="/worker/settings/payouts"
+                className="h-9 px-4 rounded-pill bg-[var(--brand-blue)] border border-[var(--border-ink)] text-[#0A0A0A] font-semibold inline-flex items-center justify-center shrink-0"
+              >
+                Complete Payout KYC →
+              </Link>
+            </div>
+          )}
 
           {activeGig ? (
             <div data-interactive="card" data-reveal="true" className="card-elevate p-8 bg-[var(--bg-surface)] rounded-panel border-2 border-[var(--brand-blue)] shadow-xl space-y-6 animate-in zoom-in-95">
@@ -220,7 +329,15 @@ export default function WorkerDashboardPage() {
             </div>
           ) : (
             <div className="p-16 border-2 border-dashed border-[var(--border-hairline)] rounded-panel text-center text-[var(--text-secondary)] text-sm">
-              Waiting for incoming tasks matching your skill matrix...
+              {isListening
+                ? "Waiting for incoming tasks matching your skill matrix..."
+                : !radar
+                ? radarError
+                  ? "Radar status unavailable."
+                  : "Checking your radar status..."
+                : kycComplete
+                ? "Your radar is off. Turn it on to receive matching tasks."
+                : "Complete your payout KYC to start receiving tasks."}
             </div>
           )}
         </div>
