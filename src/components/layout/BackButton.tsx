@@ -5,10 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 
-interface BackButtonProps {
-  maxWidthClass?: "max-w-6xl" | "max-w-7xl";
-}
-
 // Tracks in-app navigations so router.back() is only used when the user came from inside the app.
 let lastTrackedPath: string | null = null;
 let internalNavCount = 0;
@@ -27,19 +23,19 @@ const HISTORY_BACK_ROUTES = new Set([
 
 /** Fixed parent for routes where browser history would be misleading (e.g. after checkout). */
 function getParentRoute(pathname: string): { href: string; label: string } {
-  if (pathname.startsWith("/client/post-job/")) {
-    return { href: "/client/post-job", label: "Back to Categories" };
+  if (pathname === "/buyer/payment") {
+    return { href: "/buyer/post-job", label: "Edit Brief" };
   }
-  if (pathname.startsWith("/client/")) {
-    return { href: "/dashboard", label: "Back to Dashboard" };
+  if (pathname.startsWith("/buyer/") || pathname.startsWith("/client/")) {
+    return { href: "/buyer", label: "Back to Buyer Hub" };
   }
-  if (pathname.startsWith("/worker/settings/") || pathname.startsWith("/workspace/")) {
-    return { href: "/worker/dashboard", label: "Back to Dashboard" };
+  if (pathname.startsWith("/worker/settings/")) {
+    return { href: "/expert", label: "Back to Expert Radar" };
   }
   return { href: "/", label: "Back" };
 }
 
-export function BackButton({ maxWidthClass = "max-w-6xl" }: BackButtonProps) {
+export function BackButton() {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const { status } = useAuth();
@@ -51,7 +47,8 @@ export function BackButton({ maxWidthClass = "max-w-6xl" }: BackButtonProps) {
     lastTrackedPath = pathname;
   }, [pathname]);
 
-  if (pathname === "/") return null;
+  // The workplace links back by the viewer's role on that gig, which only the page knows.
+  if (pathname === "/" || pathname.startsWith("/workplace/")) return null;
 
   const usesHistory = HISTORY_BACK_ROUTES.has(pathname);
   const parent = getParentRoute(pathname);
@@ -62,13 +59,13 @@ export function BackButton({ maxWidthClass = "max-w-6xl" }: BackButtonProps) {
     } else if (internalNavCount > 0) {
       router.back();
     } else {
-      router.push(status === "signed-in" ? "/dashboard" : "/");
+      router.push(status === "signed-in" ? "/buyer" : "/");
     }
   };
 
   return (
     <div className="w-full bg-white">
-      <div className={`${maxWidthClass} mx-auto px-4 sm:px-6 pt-1 pb-2`}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-1 pb-2">
         <button
           type="button"
           onClick={handleBack}

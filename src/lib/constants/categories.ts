@@ -6,7 +6,7 @@ export interface WorkArea {
   accent: "cyan" | "yellow" | "magenta";
 }
 
-/** The 11 categories specialists can register for on /worker/onboarding. */
+/** The 11 categories specialists can register for on /expert/onboarding. */
 export const WORK_AREAS: WorkArea[] = [
   { slug: "code-review", label: "Code Review", accent: "cyan", description: "Security audits, PR reviews, refactoring, and performance tuning." },
   { slug: "design", label: "Design", accent: "yellow", description: "UI polish, Figma systems, mobile wireframes, and vector iconography." },
@@ -32,6 +32,6 @@ export function findWorkArea(value?: string | null): WorkArea | undefined {
 
 export function getCreateTaskHref(area?: WorkArea): string {
   return area
-    ? `/client/post-job/create?category=${encodeURIComponent(area.label)}`
-    : "/client/post-job/create";
+    ? `/buyer/post-job?category=${encodeURIComponent(area.slug)}`
+    : "/buyer/post-job";
 }

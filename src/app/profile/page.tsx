@@ -102,7 +102,7 @@ export default function ProfilePage() {
             {details.map((item) => (
               <div
                 key={item.label}
-                className="p-3.5 rounded-[13px] border-[1.5px] border-[#0A0A0A]/25 min-w-0"
+                className="p-3.5 rounded-input border-[1.5px] border-[#0A0A0A]/25 min-w-0"
               >
                 <dt className="text-xs font-bold">{item.label}</dt>
                 <dd className={`mt-1 text-sm break-words ${item.mono ? "font-mono" : ""}`}>
@@ -153,7 +153,7 @@ export default function ProfilePage() {
               aria-label="Type DELETE to confirm"
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
-              className="w-full h-11 px-4 text-center font-mono text-sm rounded-[13px] border-[1.5px] border-[#0A0A0A]"
+              className="w-full h-11 px-4 text-center font-mono text-sm rounded-input border-[1.5px] border-[#0A0A0A]"
             />
 
             {deleteError && (

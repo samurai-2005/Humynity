@@ -1,8 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertCircle, ArrowRight, FileText, Trash2, UploadCloud } from "lucide-react";
+import { ArrowRight, FileText, Trash2, UploadCloud } from "lucide-react";
 import { formatFileSizeMB, validateResumeFile } from "@/components/onboarding/resume";
+import {
+  CARD_CLASS,
+  ErrorNote,
+  PRIMARY_BUTTON_CLASS,
+  StepHeading,
+  TEXT_BUTTON_CLASS,
+} from "@/components/onboarding/ui";
 
 interface StepCvUploadProps {
   selectedFile: File | null;
@@ -49,18 +56,11 @@ export function StepCvUpload({
   };
 
   return (
-    <div className="p-6 sm:p-8 rounded-panel bg-white border-[1.5px] border-[#0A0A0A] shadow-[0_6px_0_#0A0A0A] space-y-6">
-      <div className="space-y-1.5">
-        <span className="inline-flex px-2.5 py-0.5 rounded-pill bg-[#00AEEF]/20 border border-[#0A0A0A] text-[10px] font-bold uppercase tracking-wider">
-          Step 1 of 4
-        </span>
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#0A0A0A]">
-          Start with your CV / Resume
-        </h2>
-        <p className="text-xs sm:text-sm text-[#0A0A0A]/70">
-          Choose a PDF resume and we&apos;ll suggest matching domains and skills. It is read in your browser and never uploaded.
-        </p>
-      </div>
+    <div className={CARD_CLASS}>
+      <StepHeading
+        title="Start with your resume"
+        description="Choose a PDF and we’ll suggest matching domains and skills. It is read in your browser and never uploaded."
+      />
 
       {/* Hidden File Input */}
       <input
@@ -88,7 +88,7 @@ export function StepCvUpload({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`rounded-[18px] border-2 border-dashed p-8 sm:p-10 text-center cursor-pointer transition-colors ${
+        className={`rounded-card border-2 border-dashed p-8 sm:p-10 text-center cursor-pointer transition-colors ${
           isDragging
             ? "border-[#00AEEF] bg-[#00AEEF]/10"
             : "border-[#0A0A0A]/40 bg-[#0A0A0A]/[0.02] hover:border-[#0A0A0A]"
@@ -105,17 +105,11 @@ export function StepCvUpload({
         </p>
       </div>
 
-      {/* Validation Error */}
-      {error && (
-        <div className="p-3.5 rounded-[13px] border border-[#EC008C] bg-[#EC008C]/10 flex items-start gap-2.5 text-xs font-semibold text-[#EC008C]">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <ErrorNote message={error} />}
 
       {/* Selected File Card */}
       {selectedFile && (
-        <div className="p-4 rounded-[14px] border-[1.5px] border-[#0A0A0A] bg-[#FFF200]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-card border-[1.5px] border-[#0A0A0A] bg-[#FFF200]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-[10px] border border-[#0A0A0A] bg-white flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5 text-[#00AEEF]" />
@@ -155,17 +149,17 @@ export function StepCvUpload({
         <button
           type="button"
           onClick={onSkip}
-          className="text-xs font-bold text-[#0A0A0A]/70 underline hover:text-[#0A0A0A] cursor-pointer"
+          className={TEXT_BUTTON_CLASS}
         >
-          Skip and choose skills manually
+          Choose skills manually
         </button>
         <button
           type="button"
           disabled={!selectedFile}
           onClick={onContinue}
-          className="h-11 px-6 rounded-pill border-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          className={PRIMARY_BUTTON_CLASS}
         >
-          Read Resume &amp; Continue
+          Parse resume
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

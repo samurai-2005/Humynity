@@ -145,7 +145,7 @@ export function WorkplaceChatPanel({ gigId, currentRole }: WorkplaceChatPanelPro
         </div>
         <span
           role="status"
-          className={`px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] text-[10px] font-bold ${
+          className={`px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] text-[11px] font-bold ${
             connection === "connected" && otherPresent ? "bg-[#FFF200]" : "bg-white"
           }`}
         >
@@ -158,7 +158,7 @@ export function WorkplaceChatPanel({ gigId, currentRole }: WorkplaceChatPanelPro
         aria-live="polite"
         className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 max-h-[360px]"
       >
-        <p className="mx-auto max-w-md px-3.5 py-2 rounded-[13px] border border-[#0A0A0A]/20 bg-[#FFF200]/30 text-[11px] font-semibold text-center text-[#0A0A0A]/80">
+        <p className="mx-auto max-w-md px-3.5 py-2 rounded-input border border-[#0A0A0A]/20 bg-[#FFF200]/30 text-[11px] font-semibold text-center text-[#0A0A0A]/80">
           Live chat only: messages aren&apos;t saved and disappear when you leave or refresh this page.
         </p>
 
@@ -171,14 +171,14 @@ export function WorkplaceChatPanel({ gigId, currentRole }: WorkplaceChatPanelPro
                 isSelf ? "ml-auto items-end" : "mr-auto items-start"
               }`}
             >
-              <div className="flex items-center gap-2 text-[10px] text-[#0A0A0A]/60 font-mono">
+              <div className="flex items-center gap-2 text-[11px] text-[#0A0A0A]/60 font-mono">
                 <span className="font-bold text-[#0A0A0A] font-sans">
                   {isSelf ? "You" : ROLE_LABELS[msg.senderRole]}
                 </span>
                 <span>{formatTime(msg.sentAt)}</span>
               </div>
               <div
-                className={`px-4 py-2.5 rounded-[16px] border-[1.5px] border-[#0A0A0A] text-xs leading-relaxed text-[#0A0A0A] whitespace-pre-wrap break-words max-w-full ${
+                className={`px-4 py-2.5 rounded-card border-[1.5px] border-[#0A0A0A] text-xs leading-relaxed text-[#0A0A0A] whitespace-pre-wrap break-words max-w-full ${
                   isSelf ? "bg-[#00AEEF]" : "bg-white"
                 }`}
               >

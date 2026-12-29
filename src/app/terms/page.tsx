@@ -33,7 +33,7 @@ export default function TermsPage() {
     <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="space-y-3 border-b border-[#0A0A0A] pb-6">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#00AEEF]/20 border border-[#0A0A0A] text-[10px] font-bold uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-[#00AEEF]/20 border border-[#0A0A0A] text-[11px] font-bold uppercase tracking-wider">
             <Scale className="w-3 h-3" />
             Terms
           </span>

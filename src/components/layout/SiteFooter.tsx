@@ -2,10 +2,8 @@
 
 import Link from "next/link";
 import { HumynityWordmark } from "@/components/HumynityWordmark";
-import { useAuth } from "@/components/auth/AuthProvider";
 
 export function SiteFooter() {
-  const { isExpert } = useAuth();
   const year = new Date().getFullYear();
 
   return (
@@ -27,12 +25,12 @@ export function SiteFooter() {
             </h3>
             <ul className="space-y-2 text-xs text-[#0A0A0A]/75">
               <li>
-                <Link href="/client/post-job" className="hover:text-[#00AEEF] font-medium">
+                <Link href="/buyer" className="hover:text-[#00AEEF] font-medium">
                   For Buyers
                 </Link>
               </li>
               <li>
-                <Link href={isExpert ? "/worker/dashboard" : "/worker/onboarding"} className="hover:text-[#00AEEF] font-medium">
+                <Link href="/expert" className="hover:text-[#00AEEF] font-medium">
                   For Experts
                 </Link>
               </li>

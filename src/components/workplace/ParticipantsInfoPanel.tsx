@@ -17,6 +17,7 @@ interface SpecialistRow {
 
 interface ParticipantsInfoPanelProps {
   currentRole: WorkplaceRole;
+  posterId: string;
   workerId: string | null;
   budget: number;
   escrowLabel: string;
@@ -27,10 +28,12 @@ interface ParticipantsInfoPanelProps {
 function ParticipantCard({
   role,
   isSelf,
+  username,
   children,
 }: {
   role: WorkplaceRole;
   isSelf: boolean;
+  username?: string;
   children: React.ReactNode;
 }) {
   const fill = role === "specialist" ? "bg-[#FFF200]" : "bg-[#00AEEF]";
@@ -47,10 +50,13 @@ function ParticipantCard({
         >
           {ROLE_LABELS[role].slice(0, 2).toUpperCase()}
         </div>
-        <h3 className="font-serif text-lg font-bold leading-tight">
-          {ROLE_LABELS[role]}
-          {isSelf && <span className="text-xs font-sans font-medium text-[#0A0A0A]/65"> (you)</span>}
-        </h3>
+        <div className="min-w-0">
+          <h3 className="font-serif text-lg font-bold leading-tight">
+            {ROLE_LABELS[role]}
+            {isSelf && <span className="text-xs font-sans font-medium text-[#0A0A0A]/65"> (you)</span>}
+          </h3>
+          {username && <p className="text-[11px] font-mono text-[#0A0A0A]/65 truncate">@{username}</p>}
+        </div>
       </div>
       {children}
     </div>
@@ -102,7 +108,7 @@ function SpecialistStats({ workerId }: { workerId: string }) {
           {row.skills.slice(0, 8).map((skill) => (
             <span
               key={skill}
-              className="px-2 py-0.5 rounded-pill border border-[#0A0A0A]/25 bg-white text-[10px] font-semibold"
+              className="px-2 py-0.5 rounded-pill border border-[#0A0A0A]/25 bg-white text-[11px] font-semibold"
             >
               {skill}
             </span>
@@ -113,15 +119,44 @@ function SpecialistStats({ workerId }: { workerId: string }) {
   );
 }
 
-/** Escrow summary and both participants. Names are left out because workspaces are anonymous. */
+/** Public usernames of both participants, keyed by user id. */
+function useUsernames(posterId: string, workerId: string | null): Record<string, string> {
+  const supabase = useMemo(() => createClient(), []);
+  const [usernames, setUsernames] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let isMounted = true;
+    supabase
+      .from("profiles")
+      .select("id, username")
+      .in("id", workerId ? [posterId, workerId] : [posterId])
+      .then(({ data, error }) => {
+        if (error) console.error("[Participants] Profile load error:", error);
+        if (isMounted && data) {
+          setUsernames(
+            Object.fromEntries(data.filter((row) => row.username).map((row) => [row.id, row.username]))
+          );
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [supabase, posterId, workerId]);
+
+  return usernames;
+}
+
+/** Escrow summary and both participants. Shows usernames only, because workplaces keep legal names private. */
 export function ParticipantsInfoPanel({
   currentRole,
+  posterId,
   workerId,
   budget,
   escrowLabel,
   previewSubmitted,
   sourceSubmitted,
 }: ParticipantsInfoPanelProps) {
+  const usernames = useUsernames(posterId, workerId);
   const deliverables = [
     { label: "Preview deliverable", submitted: previewSubmitted },
     { label: "Source deliverable", submitted: sourceSubmitted },
@@ -131,10 +166,10 @@ export function ParticipantsInfoPanel({
     <aside className="space-y-4">
       <div className="p-5 rounded-panel bg-white border-[1.5px] border-[#0A0A0A] shadow-[0_4px_0_#0A0A0A] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#0A0A0A]/65">
-            {currentRole === "client" ? "Specialist Reward" : "Base Budget"}
+          <span className="text-xs font-bold text-[#0A0A0A]/75">
+            {currentRole === "client" ? "Expert budget" : "Your reward"}
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] bg-[#FFF200] text-[10px] font-bold uppercase">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] bg-[#FFF200] text-[11px] font-bold">
             <ShieldCheck className="w-3 h-3" />
             {escrowLabel}
           </span>
@@ -157,17 +192,25 @@ export function ParticipantsInfoPanel({
         </ul>
       </div>
 
-      <ParticipantCard role="client" isSelf={currentRole === "client"}>
+      <ParticipantCard
+        role="client"
+        isSelf={currentRole === "client"}
+        username={usernames[posterId]}
+      >
         <p className="text-xs text-[#0A0A0A]/80">
           Reviews the deliverables and decides when escrow is released.
         </p>
       </ParticipantCard>
 
-      <ParticipantCard role="specialist" isSelf={currentRole === "specialist"}>
+      <ParticipantCard
+        role="specialist"
+        isSelf={currentRole === "specialist"}
+        username={workerId ? usernames[workerId] : undefined}
+      >
         {workerId ? (
           <SpecialistStats workerId={workerId} />
         ) : (
-          <p className="text-xs text-[#0A0A0A]/80">No specialist is assigned yet.</p>
+          <p className="text-xs text-[#0A0A0A]/80">No expert is assigned yet.</p>
         )}
       </ParticipantCard>
     </aside>

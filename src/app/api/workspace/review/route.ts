@@ -1,13 +1,66 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false } }
 );
+
+async function getAuthenticatedUser(req: Request) {
+  const authHeader = req.headers.get("authorization");
+  if (authHeader?.startsWith("Bearer ")) {
+    const token = authHeader.slice(7).trim();
+    if (token) {
+      const { data, error } = await supabase.auth.getUser(token);
+      if (!error && data?.user) return data.user;
+    }
+  }
+
+  try {
+    const cookieStore = await cookies();
+    for (const c of cookieStore.getAll()) {
+      if (/^sb-.*-auth-token$/.test(c.name) && c.value) {
+        const raw = c.value.startsWith("base64-")
+          ? Buffer.from(c.value.slice(7), "base64").toString("utf8")
+          : c.value;
+        const parsed = JSON.parse(raw);
+        const token = Array.isArray(parsed) ? parsed[0] : parsed?.access_token;
+        if (typeof token === "string" && token) {
+          const { data, error } = await supabase.auth.getUser(token);
+          if (!error && data?.user) return data.user;
+        }
+      }
+    }
+  } catch {
+    // Ignore malformed cookies
+  }
+
+  return null;
+}
+
+function parseArrayField(field: unknown): string[] {
+  if (!field) return [];
+  if (Array.isArray(field)) return field.map(String);
+  if (typeof field === "string") {
+    try {
+      const parsed = JSON.parse(field);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
 
 export async function POST(req: Request) {
   try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized: Please sign in." }, { status: 401 });
+    }
+
     const { gigId, action } = await req.json();
 
     if (!gigId || !action) {
@@ -27,26 +80,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Gig not found" }, { status: 404 });
     }
 
+    if (gig.poster_id !== user.id) {
+      return NextResponse.json(
+        { error: "Forbidden: Only the task buyer can perform review or cancellation actions." },
+        { status: 403 }
+      );
+    }
+
+    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+    const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+    const isTestMode = !keyId || keyId.startsWith("rzp_test_");
+
     switch (action) {
-      // =========================================================================
-      // 1. CLIENT APPROVES WORK (RELEASE ESCROW & TRIGGER RAZORPAYX PAYOUT)
-      // =========================================================================
       case "satisfied": {
         if (gig.status === "rated") {
           return NextResponse.json(
-            { error: "Task is already approved and escrow has been finalized" },
+            { error: "Task is already approved and escrow has been finalized." },
             { status: 400 }
           );
         }
 
         if (gig.status !== "delivered") {
           return NextResponse.json(
-            { error: "Cannot approve task before deliverables have been submitted" },
+            { error: "Cannot approve task before deliverables have been submitted." },
             { status: 400 }
           );
         }
 
-        // A. Finalize gig state
         const { error: updateErr } = await supabase
           .from("gigs")
           .update({
@@ -54,34 +114,34 @@ export async function POST(req: Request) {
             lifecycle_state: "completed",
             completed_at: new Date().toISOString(),
           })
-          .eq("id", gigId);
+          .eq("id", gigId)
+          .eq("status", "delivered");
 
         if (updateErr) throw updateErr;
 
         let payoutDetails: any = null;
 
         if (gig.worker_id) {
-          // B. Restore worker capacity slot
-          await supabase
-            .from("workers")
-            .update({ capacity: 1 })
-            .eq("worker_id", gig.worker_id);
-
-          // C. Fetch tokenized RazorpayX Fund Account & KYC status
           const { data: worker } = await supabase
             .from("workers")
-            .select("razorpay_fund_account_id, is_pan_verified, account_holder_name")
+            .select(
+              "razorpay_fund_account_id, is_pan_verified, account_holder_name, tasks_completed"
+            )
             .eq("worker_id", gig.worker_id)
             .single();
 
+          await supabase
+            .from("workers")
+            .update({
+              capacity: 1,
+              tasks_completed: (Number(worker?.tasks_completed) || 0) + 1,
+            })
+            .eq("worker_id", gig.worker_id);
+
           if (worker?.razorpay_fund_account_id) {
             try {
-              const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-              const keySecret = process.env.RAZORPAY_KEY_SECRET;
               const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-
-              // Compute net payout with 1% vs 5% TDS
-              const baseAmount = Number(gig.base_budget) || 1000;
+              const baseAmount = Number(gig.base_budget) || 0;
               const tdsRate = worker.is_pan_verified ? 0.01 : 0.05;
               const tdsDeduction = Math.round(baseAmount * tdsRate);
               const netPayoutPaise = Math.round((baseAmount - tdsDeduction) * 100);
@@ -116,15 +176,16 @@ export async function POST(req: Request) {
 
                 if (payoutRes.ok) {
                   payoutDetails = await payoutRes.json();
-                  console.log("[RazorpayX Transfer Success]:", payoutDetails.id);
-                } else {
-                  const errorData = await payoutRes.json();
-                  console.warn("[RazorpayX Sandbox Response]:", errorData);
+                } else if (isTestMode) {
                   payoutDetails = {
-                    id: `pout_mock_${Date.now()}`,
+                    id: `pout_test_${Date.now()}`,
                     status: "queued_test",
                     amount: netPayoutPaise,
+                    tdsDeductedInr: tdsDeduction,
                   };
+                } else {
+                  const errorData = await payoutRes.json().catch(() => ({}));
+                  console.error("[RazorpayX Live Payout Error]:", errorData);
                 }
               }
             } catch (payoutErr) {
@@ -137,18 +198,15 @@ export async function POST(req: Request) {
 
         return NextResponse.json({
           success: true,
-          message: "Task approved! Automatic escrow payout initiated to specialist.",
+          message: "Task approved! Escrow settlement initiated to specialist.",
           payout: payoutDetails,
         });
       }
 
-      // =========================================================================
-      // 2. CLIENT REQUESTS REVISION (HALF-TIMER ACTIVATED)
-      // =========================================================================
       case "revision": {
         if (gig.status !== "delivered") {
           return NextResponse.json(
-            { error: "Revisions can only be requested after work has been delivered" },
+            { error: "Revisions can only be requested after work has been delivered." },
             { status: 400 }
           );
         }
@@ -163,7 +221,8 @@ export async function POST(req: Request) {
             locked_at: new Date().toISOString(),
             revision_count: nextRevisionCount,
           })
-          .eq("id", gigId);
+          .eq("id", gigId)
+          .eq("status", "delivered");
 
         if (updateErr) throw updateErr;
 
@@ -180,18 +239,19 @@ export async function POST(req: Request) {
         });
       }
 
-      // =========================================================================
-      // 3. CLIENT REASSIGNS TO ANOTHER WORKER
-      // =========================================================================
       case "reassign": {
         if (gig.status === "rated" || gig.status === "cancelled") {
           return NextResponse.json(
-            { error: "Cannot reassign a finished or cancelled task" },
+            { error: "Cannot reassign a finished or cancelled task." },
             { status: 400 }
           );
         }
 
+        const declinedList = parseArrayField(gig.declined_worker_ids);
         if (gig.worker_id) {
+          if (!declinedList.includes(gig.worker_id)) {
+            declinedList.push(gig.worker_id);
+          }
           await supabase
             .from("workers")
             .update({ capacity: 1 })
@@ -202,8 +262,12 @@ export async function POST(req: Request) {
           .from("gigs")
           .update({
             worker_id: null,
+            candidate_worker_id: null,
+            dispatch_expires_at: null,
             status: "searching",
             lifecycle_state: "searching",
+            search_started_at: new Date().toISOString(),
+            declined_worker_ids: declinedList,
             preview_file_url: null,
             source_file_url: null,
           })
@@ -229,13 +293,10 @@ export async function POST(req: Request) {
         });
       }
 
-      // =========================================================================
-      // 4. CLIENT FORFEITS / CANCELS GIG (TRIGGER REFUND)
-      // =========================================================================
       case "forfeit": {
-        if (gig.status === "rated") {
+        if (gig.status === "rated" || gig.status === "cancelled") {
           return NextResponse.json(
-            { error: "Cannot forfeit a completed task where escrow was already released" },
+            { error: "Cannot forfeit a task that is already completed or cancelled." },
             { status: 400 }
           );
         }
@@ -252,16 +313,15 @@ export async function POST(req: Request) {
           .update({
             status: "cancelled",
             lifecycle_state: "cancelled",
+            candidate_worker_id: null,
+            dispatch_expires_at: null,
           })
           .eq("id", gigId);
 
         if (updateErr) throw updateErr;
 
-        // Trigger Razorpay refund if payment ID exists
-        if (gig.razorpay_payment_id) {
+        if (gig.razorpay_payment_id && keyId && keySecret) {
           try {
-            const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-            const keySecret = process.env.RAZORPAY_KEY_SECRET;
             const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
 
             await fetch(
@@ -296,6 +356,6 @@ export async function POST(req: Request) {
     }
   } catch (err: any) {
     console.error("[Workspace Review API Error]:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
   }
 }

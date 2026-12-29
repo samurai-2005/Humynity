@@ -113,8 +113,8 @@ export default function LeaderboardPage() {
           </p>
         </div>
         <Link
-          href="/client/post-job"
-          className="btn-tactile inline-flex items-center justify-center h-11 px-6 rounded-pill border-[1.5px] border-[#0A0A0A] bg-[#00AEEF] text-xs font-bold shadow-[0_3px_0_#0A0A0A] shrink-0"
+          href="/buyer/post-job"
+          className="btn-tactile inline-flex items-center justify-center h-11 px-6 rounded-pill border-[1.5px] border-[#0A0A0A] bg-[#00AEEF] text-xs font-bold shadow-[0_2px_0_#0A0A0A] shrink-0"
         >
           Post a Task →
         </Link>
@@ -159,7 +159,7 @@ export default function LeaderboardPage() {
                 key={entry.id}
                 className={`p-6 rounded-panel border-[1.5px] border-[#0A0A0A] space-y-4 ${
                   idx === 0
-                    ? "bg-[#FFF200] shadow-[0_5px_0_#0A0A0A]"
+                    ? "bg-[#FFF200] shadow-[0_4px_0_#0A0A0A]"
                     : idx === 1
                     ? "bg-[#00AEEF]/15"
                     : "bg-white"
@@ -195,7 +195,7 @@ export default function LeaderboardPage() {
 
           <div className="rounded-panel bg-white border-[1.5px] border-[#0A0A0A] overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#0A0A0A]/5 border-b border-[#0A0A0A]/15 text-[10px] uppercase tracking-wider">
+              <thead className="bg-[#0A0A0A]/5 border-b border-[#0A0A0A]/15 text-[11px]">
                 <tr>
                   <th className="px-5 py-3.5 font-bold">Rank</th>
                   <th className="px-5 py-3.5 font-bold">Expert</th>

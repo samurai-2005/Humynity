@@ -179,7 +179,7 @@ export default function SignUpPage() {
               aria-label="Country code"
               value={countryCode}
               onChange={(e) => setCountryCode(e.target.value)}
-              className="h-11 px-2.5 w-24 shrink-0 rounded-[13px] border-[1.5px] border-[#0A0A0A] bg-white text-sm font-mono focus:border-[#00AEEF]"
+              className="h-11 px-2.5 w-24 shrink-0 rounded-input border-[1.5px] border-[#0A0A0A] bg-white text-sm font-mono focus:border-[#00AEEF]"
             >
               {COUNTRY_CODES.map((code) => (
                 <option key={code} value={code}>

@@ -63,7 +63,7 @@ export default function LegalsPage() {
         <div className="p-6 rounded-panel bg-white border-[1.5px] border-[#0A0A0A] shadow-[0_4px_0_#0A0A0A] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div
-              className={`w-11 h-11 rounded-[13px] border-[1.5px] border-[#0A0A0A] flex items-center justify-center shrink-0 ${
+              className={`w-11 h-11 rounded-input border-[1.5px] border-[#0A0A0A] flex items-center justify-center shrink-0 ${
                 isVerified ? "bg-[#FFF200]" : "bg-white"
               }`}
             >
@@ -88,7 +88,7 @@ export default function LegalsPage() {
               Add PAN
             </Link>
           ) : (
-            <span className="px-3 py-1 rounded-pill border border-[#0A0A0A] text-xs font-bold uppercase tracking-wider shrink-0 w-fit">
+            <span className="px-3 py-1 rounded-pill border border-[#0A0A0A] text-xs font-bold shrink-0 w-fit">
               {isVerified ? "Verified" : "Not needed"}
             </span>
           )}

@@ -72,8 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user.id ?? null;
   const currentIdentity = identity && identity.userId === userId ? identity : null;
   const isExpert = currentIdentity?.isExpert ?? false;
-  // Onboarding completes inside /worker, so re-check there until the user becomes an expert.
-  const recheckKey = !isExpert && pathname?.startsWith("/worker") ? pathname : "";
+  // Onboarding completes inside /expert, so re-check there until the user becomes an expert.
+  const recheckKey = !isExpert && pathname?.startsWith("/expert") ? pathname : "";
 
   useEffect(() => {
     if (!userId) return;

@@ -4,18 +4,26 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getLoginHref, getPostLoginPath } from "@/components/auth/redirect";
+import { isWithin, ProfileModeProvider } from "@/components/layout/ProfileMode";
 import { RoleHeader } from "@/components/layout/RoleHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
 const AUTH_PATHS = ["/login", "/signup"];
 const PUBLIC_PATHS = ["/", "/terms"];
-const ROLE_AREAS = ["/client", "/worker", "/workspace", "/dashboard"];
-/** Server-side redirects only. They skip the guard because their destinations are guarded. */
-const REDIRECT_AREAS = ["/buyer", "/expert", "/workplace"];
-
-const isWithin = (pathname: string, areas: string[]) =>
-  areas.some((area) => pathname === area || pathname.startsWith(`${area}/`));
+const ROLE_AREAS = ["/buyer", "/expert", "/workplace", "/client", "/worker", "/dashboard"];
+/**
+ * Legacy URLs that only redirect on the server. They must render without the guard: its loading
+ * spinner would replace the page and stop the redirect. Their destinations are guarded.
+ */
+const REDIRECT_PATHS = [
+  "/client/post-job",
+  "/client/post-job/create",
+  "/client/radar",
+  "/worker/dashboard",
+  "/worker/onboarding",
+];
+const REDIRECT_AREAS = ["/client/workspace", "/workspace"];
 
 /**
  * Global shell and Supabase session guard:
@@ -31,7 +39,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const isAuthPage = AUTH_PATHS.includes(pathname);
   const isPublicPage = PUBLIC_PATHS.includes(pathname);
   const isRoleArea = isWithin(pathname, ROLE_AREAS);
-  const isRedirect = isWithin(pathname, REDIRECT_AREAS);
+  const isRedirect = REDIRECT_PATHS.includes(pathname) || isWithin(pathname, REDIRECT_AREAS);
 
   useEffect(() => {
     if (status === "signed-in") {
@@ -65,21 +73,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (isRoleArea) {
     return (
-      <div className="min-h-screen w-full flex flex-col overflow-x-clip bg-white text-[#0A0A0A]">
-        <RoleHeader />
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col">
-          {children}
-        </main>
-      </div>
+      <ProfileModeProvider>
+        <div className="min-h-screen w-full flex flex-col overflow-x-clip bg-white text-[#0A0A0A]">
+          <RoleHeader />
+          <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-16 flex flex-col">
+            {children}
+          </main>
+        </div>
+      </ProfileModeProvider>
     );
   }
 
   return (
-    <div className="min-h-screen w-full flex flex-col overflow-x-clip bg-white text-[#0A0A0A]">
-      <SiteHeader />
-      <main className="flex-1 w-full flex flex-col">{children}</main>
-      <SiteFooter />
-    </div>
+    <ProfileModeProvider>
+      <div className="min-h-screen w-full flex flex-col overflow-x-clip bg-white text-[#0A0A0A]">
+        <SiteHeader />
+        <main className="flex-1 w-full flex flex-col">{children}</main>
+        <SiteFooter />
+      </div>
+    </ProfileModeProvider>
   );
 }
 

@@ -9,7 +9,7 @@ export function VideoIntegrationPanel() {
           <Video className="w-4 h-4 text-[#00AEEF]" />
           <h2 className="font-serif text-lg font-bold">Video Session</h2>
         </div>
-        <span className="px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] bg-white text-[10px] font-bold uppercase">
+        <span className="px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] bg-white text-[11px] font-bold">
           Not available yet
         </span>
       </div>

@@ -7,6 +7,8 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { getErrorMessage } from "@/components/auth/errors";
 import { ErrorCard, LoadingCard, NotExpertCard } from "@/components/profile/WorkerState";
 import { formatINR, formatShortDate } from "@/components/ui/format";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/components/auth/api-headers";
 import { createClient } from "@/lib/supabase/client";
 import type { WorkerGigRow, WorkerPayoutRow } from "@/lib/types";
 
@@ -18,10 +20,10 @@ const sumBudgets = (gigs: WorkerGigRow[]) =>
 
 const maskPan = (pan: string) => `${pan.slice(0, 2)}••••••${pan.slice(-2)}`;
 
-async function postJson(url: string, body: unknown) {
+async function postJson(supabase: SupabaseClient, url: string, body: unknown) {
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: await getAuthHeaders(supabase),
     body: JSON.stringify(body),
   });
   const data = await res.json();
@@ -126,10 +128,10 @@ export default function PayoutPage() {
     setSaving(true);
     try {
       if (!worker.is_pan_verified) {
-        await postJson("/api/worker/verify-pan", { workerId: userId, panNumber });
+        await postJson(supabase, "/api/worker/verify-pan", { workerId: userId, panNumber });
       }
       // payout-setup overwrites every payout column, so panNumber must always be sent.
-      await postJson("/api/worker/payout-setup", {
+      await postJson(supabase, "/api/worker/payout-setup", {
         workerId: userId,
         panNumber,
         payoutMethod: "upi",
@@ -187,7 +189,7 @@ export default function PayoutPage() {
               idx === 0 ? "bg-[#FFF200] shadow-[0_4px_0_#0A0A0A]" : "bg-white"
             }`}
           >
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]/75">
+            <span className="text-xs font-bold text-[#0A0A0A]/75">
               {stat.label}
             </span>
             <p className="font-mono text-3xl font-bold">{stat.value}</p>
@@ -204,7 +206,7 @@ export default function PayoutPage() {
               <h2 className="font-serif text-xl font-bold">Current Payout Details</h2>
             </div>
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] text-[10px] font-bold uppercase shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] text-[11px] font-bold shrink-0 ${
                 worker.is_pan_verified ? "bg-[#FFF200]" : "bg-white"
               }`}
             >
@@ -240,7 +242,7 @@ export default function PayoutPage() {
           </div>
 
           {hasBank && (
-            <p className="p-3 rounded-[13px] border border-[#0A0A0A]/25 bg-[#FFF200]/25 text-xs">
+            <p className="p-3 rounded-input border border-[#0A0A0A]/25 bg-[#FFF200]/25 text-xs">
               Saving a UPI ID replaces your linked bank account.
             </p>
           )}
@@ -256,7 +258,7 @@ export default function PayoutPage() {
               onChange={(e) => setUpiId(e.target.value)}
               placeholder="name@okbank"
               required
-              className="w-full h-11 px-3.5 rounded-[13px] border-[1.5px] border-[#0A0A0A] font-mono text-sm"
+              className="w-full h-11 px-3.5 rounded-input border-[1.5px] border-[#0A0A0A] font-mono text-sm"
             />
           </div>
 
@@ -273,7 +275,7 @@ export default function PayoutPage() {
                 placeholder="ABCDE1234F"
                 maxLength={10}
                 required
-                className="w-full h-11 px-3.5 rounded-[13px] border-[1.5px] border-[#0A0A0A] font-mono text-sm"
+                className="w-full h-11 px-3.5 rounded-input border-[1.5px] border-[#0A0A0A] font-mono text-sm"
               />
               <p className="text-[11px] text-[#0A0A0A]/65">
                 Needed for tax deduction (TDS) on your payouts.
@@ -315,7 +317,7 @@ export default function PayoutPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#0A0A0A]/5 border-b border-[#0A0A0A]/15 text-[10px] uppercase tracking-wider">
+              <thead className="bg-[#0A0A0A]/5 border-b border-[#0A0A0A]/15 text-[11px]">
                 <tr>
                   <th className="px-6 py-3 font-bold">Task</th>
                   <th className="px-6 py-3 font-bold">Delivered</th>

@@ -72,6 +72,7 @@
 
   /* Border Radius */
   --radius-panel: 22px;
+  --radius-card: 16px;
   --radius-input: 13px;
   --radius-pill: 9999px;
 
@@ -91,7 +92,7 @@
   html,
   body {
     background-color: #FFFFFF !important;
-    color: #09090B;
+    color: #0A0A0A;
     font-family: var(--body);
     @apply antialiased;
   }
@@ -200,11 +201,11 @@
   }
 
   .card-role-solid {
-    box-shadow: 0 3px 0 #09090B;
+    box-shadow: 0 3px 0 #0A0A0A;
   }
 
   .card-role-solid:hover {
-    box-shadow: 0 6px 0 #09090B, 0 16px 32px -12px rgba(9, 9, 11, 0.18);
+    box-shadow: 0 6px 0 #0A0A0A, 0 16px 32px -12px rgba(9, 9, 11, 0.18);
   }
 
   .btn-tactile {

@@ -119,13 +119,13 @@ export default function UnifiedDashboard() {
         .maybeSingle();
 
       if (worker?.terms_accepted) {
-        router.push("/worker/dashboard");
+        router.push("/expert");
       } else {
-        router.push("/worker/onboarding");
+        router.push("/expert/onboarding");
       }
     } catch (err) {
       console.error("Routing error:", err);
-      router.push("/worker/onboarding");
+      router.push("/expert/onboarding");
     } finally {
       setRoutingWorker(false);
     }
@@ -144,7 +144,7 @@ export default function UnifiedDashboard() {
         {/* WELCOME HEADER & QUICK SUMMARY */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--border-hairline)]">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em]">
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-[-0.02em]">
               Welcome back, <span className="text-[var(--brand-blue)]">@{username}</span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
@@ -201,7 +201,7 @@ export default function UnifiedDashboard() {
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-[var(--brand-blue-soft)] text-[var(--text-primary)] text-xs font-semibold">
                 ✨ Task Delegation
               </div>
-              <h2 className="text-2xl font-bold tracking-[-0.02em]">Need something done?</h2>
+              <h2 className="font-serif text-2xl font-bold tracking-[-0.02em]">Need something done?</h2>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-lg">
                 Choose a domain or popular template, set your budget, and match with an available specialist in minutes. Payment stays protected until you approve.
               </p>
@@ -209,7 +209,7 @@ export default function UnifiedDashboard() {
 
             <div className="mt-6 pt-4 flex flex-wrap items-center gap-3 relative z-10">
               <button
-                onClick={() => router.push("/client/post-job")}
+                onClick={() => router.push("/buyer/post-job")}
                 data-interactive="button"
                 className="btn-tactile h-11 px-6 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] font-semibold text-xs shadow-sm shadow-[var(--brand-blue)]/25"
               >
@@ -251,7 +251,7 @@ export default function UnifiedDashboard() {
         <div id="task-history" className="space-y-4 pt-2">
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 pb-2">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-[-0.02em]">My Tasks & Deliveries</h2>
+              <h2 className="font-serif text-lg sm:text-xl font-bold tracking-[-0.02em]">My Tasks & Deliveries</h2>
               <p className="text-xs text-[var(--text-secondary)]">
                 Track active progress, review submitted deliverables, and access task workspaces.
               </p>
@@ -280,7 +280,7 @@ export default function UnifiedDashboard() {
                 </p>
               </div>
               <Link
-                href="/client/post-job"
+                href="/buyer/post-job"
                 data-interactive="button"
                 className="btn-tactile inline-flex items-center h-10 px-5 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] text-xs font-semibold shadow-sm"
               >
@@ -332,7 +332,7 @@ export default function UnifiedDashboard() {
                         </td>
                         <td className="p-4">
                           <span
-                            className={`px-2.5 py-1 rounded-pill text-[10px] font-bold uppercase tracking-wider ${
+                            className={`px-2.5 py-1 rounded-pill text-[11px] font-bold uppercase tracking-wider ${
                               isDelivered
                                 ? "bg-[var(--brand-yellow)] text-[var(--text-primary)] border border-[var(--border-ink)] animate-pulse"
                                 : isRated
@@ -362,21 +362,21 @@ export default function UnifiedDashboard() {
                         <td className="p-4 text-right">
                           {isDelivered ? (
                             <Link
-                              href={`/client/workspace/${item.id}`}
+                              href={`/workplace/${item.id}`}
                               className="inline-block h-8 px-4 rounded-pill bg-[var(--brand-yellow)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-ink)] font-bold text-xs leading-8 transition-transform active:scale-95 shadow-sm"
                             >
                               Review Delivery →
                             </Link>
                           ) : isLocked ? (
                             <Link
-                              href={`/client/workspace/${item.id}`}
+                              href={`/workplace/${item.id}`}
                               className="text-[var(--brand-blue)] hover:underline font-semibold"
                             >
                               Track Progress →
                             </Link>
                           ) : isSearching ? (
                             <Link
-                              href={`/client/radar?gigId=${item.id}`}
+                              href={`/buyer/radar?gigId=${item.id}`}
                               className="inline-block h-8 px-3.5 rounded-pill bg-[var(--brand-blue-soft)] hover:bg-[var(--brand-blue)]/25 text-[var(--text-primary)] font-bold text-xs leading-8 border border-[var(--brand-blue)]/40 transition-all"
                             >
                               Live Radar →
@@ -387,7 +387,7 @@ export default function UnifiedDashboard() {
                             </span>
                           ) : isRated ? (
                             <Link
-                              href={`/client/workspace/${item.id}`}
+                              href={`/workplace/${item.id}`}
                               className="text-[var(--text-primary)] underline decoration-[var(--brand-yellow)] decoration-2 hover:opacity-80 font-semibold"
                             >
                               Completed Summary →

@@ -2,21 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { EscrowBreakdown } from "@/components/checkout/EscrowBreakdown";
+import {
+  createEscrowHold,
+  dispatchPaidGig,
+  openRazorpayCheckout,
+} from "@/components/checkout/escrow";
+import { getErrorMessage } from "@/components/auth/errors";
 import { createClient } from "@/lib/supabase/client";
-
-const loadRazorpayScript = (): Promise<boolean> => {
-  return new Promise((resolve) => {
-    if (typeof window !== "undefined" && (window as any).Razorpay) {
-      resolve(true);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-};
 
 const EXTRACTOR_PROMPT_TEMPLATE = `CRITICAL INSTRUCTION: ACT AS A TECHNICAL ESCROW AUDITOR.
 I need to hand this project over to an external senior engineer on the Humynity platform.
@@ -75,10 +68,6 @@ export default function VibeDebugPage() {
 
   // Billing calculations
   const parsedBudget = parseFloat(baseBudget) || 0;
-  const platformFee = Math.round(parsedBudget * 0.12);
-  const cgst = Math.round(parsedBudget * 0.09);
-  const sgst = Math.round(parsedBudget * 0.09);
-  const totalPayable = parsedBudget + platformFee + cgst + sgst;
 
   const handleCopyPrompt = async () => {
     try {
@@ -168,71 +157,35 @@ export default function VibeDebugPage() {
         return;
       }
 
-      const payload = {
+      const category = "Code Review";
+      const hold = await createEscrowHold({
         posterId: user.id,
         title: title.trim(),
         description: description.trim(),
         baseBudget: parsedBudget,
         timeLimit: Number(timeLimit),
-        category: "Code Review",
+        category,
         selectedSkills: skills,
         executionMode,
         modeRationale,
+        clientActionInstruction: actionInstruction,
         manifestRaw: manifestText,
         githubUrl: githubUrl.trim() || null,
-      };
-
-      const response = await fetch("/api/escrow/create-hold", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
       });
-
-      const data = await response.json();
-      if (!response.ok || !data.orderId || !data.gigId) {
-        throw new Error(data.error || "Unable to initialize escrow authorization.");
+      const result = await openRazorpayCheckout(hold, { title: title.trim(), email: user.email });
+      if (result.status === "dismissed") {
+        setErrorMsg(result.reason ?? "You closed the payment window before paying. Nothing was charged.");
+        setIsSubmitting(false);
+        return;
       }
-
-      const scriptLoaded = await loadRazorpayScript();
-      if (!scriptLoaded) {
-        throw new Error("Razorpay failed to load. Please verify connection.");
-      }
-
-      const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-        amount: data.amount,
-        currency: "INR",
-        name: "Humynity",
-        description: `Escrow Hold: ${title}`,
-        order_id: data.orderId,
-        handler: async function (paymentResponse: any) {
-          try {
-            await fetch("/api/dispatch", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                gigId: data.gigId,
-                paymentId: paymentResponse.razorpay_payment_id,
-                jobCategory: "Code Review",
-                jobSkills: skills,
-                jobTier: parsedBudget >= 3000 ? "T3" : "T2",
-              }),
-            });
-            router.push(`/client/radar?gigId=${data.gigId}`);
-          } catch {
-            router.push(`/client/radar?gigId=${data.gigId}`);
-          }
-        },
-        modal: {
-          ondismiss: () => setIsSubmitting(false),
-        },
-        theme: { color: "#00AEEF" },
-      };
-
-      const paymentObject = new (window as any).Razorpay(options);
-      paymentObject.open();
-    } catch (err: any) {
-      setErrorMsg(err.message || "An unexpected error occurred.");
+      await dispatchPaidGig(hold.gigId, result.paymentId, {
+        category,
+        skills,
+        budgetInr: parsedBudget,
+      });
+      router.replace(`/buyer/radar?gigId=${hold.gigId}`);
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, "An unexpected error occurred."));
       setIsSubmitting(false);
     }
   };
@@ -243,8 +196,8 @@ export default function VibeDebugPage() {
         
         {/* Navigation Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-          <button onClick={() => router.push("/client/post-job")} className="hover:underline">
-            Categories
+          <button onClick={() => router.push("/buyer")} className="hover:underline">
+            Buyer Hub
           </button>
           <span>/</span>
           <span className="font-semibold text-[var(--text-primary)]">
@@ -254,7 +207,7 @@ export default function VibeDebugPage() {
 
         {/* Step Indicator Header */}
         <div className="border-b border-[var(--border-hairline)] pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Vibe-Code Emergency Triage</h1>
+          <h1 className="font-serif text-2xl font-bold tracking-tight">Vibe-Code Emergency Triage</h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
             {step === 1
               ? "Step 1: Extract Manifest & Run Gemini Architectural Triage"
@@ -273,7 +226,7 @@ export default function VibeDebugPage() {
           <div className="space-y-6">
             <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-panel p-6 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--brand-blue)]">
+                <span className="text-xs font-bold text-[var(--brand-blue)]">
                   1. Copy Diagnostic Extractor Prompt
                 </span>
                 <button
@@ -291,7 +244,7 @@ export default function VibeDebugPage() {
 
             <form onSubmit={handleAnalyzeManifest} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <label className="text-xs font-bold text-[var(--text-secondary)]">
                   2. Paste Your Assistant&apos;s Response
                 </label>
                 <textarea
@@ -318,7 +271,7 @@ export default function VibeDebugPage() {
                 <button
                   type="submit"
                   disabled={analyzing || manifestText.trim().length < 20}
-                  className="btn-tactile h-12 px-7 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] text-xs font-bold uppercase tracking-wider disabled:opacity-50 shadow-md shadow-[var(--brand-blue)]/25 transition-all"
+                  className="btn-tactile h-12 px-7 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] text-xs font-bold disabled:opacity-50 shadow-md shadow-[var(--brand-blue)]/25 transition-all"
                 >
                   {analyzing
                     ? isTakingLonger
@@ -344,7 +297,7 @@ export default function VibeDebugPage() {
                     : "bg-[var(--brand-blue)]/15 border-[var(--brand-blue)] text-[var(--text-primary)]"
                 }`}
               >
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider">
+                <div className="flex items-center justify-between text-xs font-bold">
                   <span className="flex items-center gap-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
@@ -375,7 +328,7 @@ export default function VibeDebugPage() {
 
               {/* Title */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
                   Task Headline
                 </label>
                 <input
@@ -390,7 +343,7 @@ export default function VibeDebugPage() {
               {/* GitHub Link (Optional for Live Screen Share) */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
-                  <label className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  <label className="font-semibold text-[var(--text-secondary)]">
                     GitHub Repo Link
                   </label>
                   {executionMode === "live_workspace" && (
@@ -409,7 +362,7 @@ export default function VibeDebugPage() {
 
               {/* Technical Brief */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
                   Sanitized Technical Brief
                 </label>
                 <textarea
@@ -423,7 +376,7 @@ export default function VibeDebugPage() {
 
               {/* Skills */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
                   Detected Skills ({skills.length})
                 </label>
                 <div className="flex flex-wrap gap-2 p-2 bg-[var(--bg-canvas)] rounded-input border border-[var(--border-hairline)]">
@@ -450,7 +403,7 @@ export default function VibeDebugPage() {
               {/* Budget & Time Limit */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     Specialist Reward (₹)
                   </label>
                   <input
@@ -463,7 +416,7 @@ export default function VibeDebugPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     Delivery Window
                   </label>
                   <select
@@ -483,35 +436,18 @@ export default function VibeDebugPage() {
             <div className="lg:col-span-4">
               <div data-interactive="card" data-reveal="true" className="card-elevate sticky top-6 bg-[var(--bg-surface)] rounded-panel border border-[var(--border-hairline)] p-6 shadow-sm space-y-6">
                 <div>
-                  <h2 className="text-lg font-bold">Escrow Summary</h2>
+                  <h2 className="font-serif text-lg font-bold">Escrow Summary</h2>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     100% protected until verified.
                   </p>
                 </div>
 
-                <div className="space-y-3 text-xs border-t border-b border-[var(--border-hairline)] py-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[var(--text-secondary)]">Specialist Reward</span>
-                    <span className="font-mono font-medium">₹{parsedBudget.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-[var(--text-secondary)]">Handling (12%)</span>
-                    <span className="font-mono font-medium">₹{platformFee.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-[var(--text-secondary)]">CGST + SGST (18%)</span>
-                    <span className="font-mono font-medium">₹{(cgst + sgst).toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center pt-3 border-t border-dashed border-[var(--border-hairline)] text-sm font-bold">
-                    <span>Total Authorization</span>
-                    <span className="font-mono text-base">₹{totalPayable.toFixed(2)}</span>
-                  </div>
-                </div>
+                <EscrowBreakdown budgetInr={parsedBudget} />
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || parsedBudget < 500}
-                  className="btn-tactile w-full h-12 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] font-bold text-xs uppercase tracking-wider disabled:opacity-50 shadow-md shadow-[var(--brand-blue)]/25"
+                  disabled={isSubmitting || parsedBudget < 500 || skills.length === 0}
+                  className="btn-tactile w-full h-12 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] font-bold text-xs disabled:opacity-50 shadow-md shadow-[var(--brand-blue)]/25"
                 >
                   {isSubmitting ? "Securing Escrow..." : "Lock Escrow & Dispatch Specialist"}
                 </button>

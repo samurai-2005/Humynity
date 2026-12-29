@@ -261,7 +261,7 @@ export default function LoginPage() {
               onChange={(e) => setOtpCode(e.target.value)}
               required
               autoFocus
-              className="w-full h-12 text-center font-mono text-xl tracking-widest rounded-[13px] border-[1.5px] border-[#0A0A0A] bg-white placeholder:text-[#0A0A0A]/30 focus:border-[#00AEEF]"
+              className="w-full h-12 text-center font-mono text-xl tracking-widest rounded-input border-[1.5px] border-[#0A0A0A] bg-white placeholder:text-[#0A0A0A]/30 focus:border-[#00AEEF]"
             />
           </div>
 

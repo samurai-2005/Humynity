@@ -64,14 +64,14 @@ export default function MyScorePage() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="p-6 rounded-panel bg-[#00AEEF] border-[1.5px] border-[#0A0A0A] shadow-[0_5px_0_#0A0A0A] space-y-5">
+      <div className="p-6 rounded-panel bg-[#00AEEF] border-[1.5px] border-[#0A0A0A] shadow-[0_4px_0_#0A0A0A] space-y-5">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold">
             <Award className="w-4 h-4" />
             Average Rating
           </span>
-          <span className="px-2.5 py-0.5 rounded-pill bg-[#FFF200] border border-[#0A0A0A] text-[10px] font-bold uppercase">
-            {worker.standing || "good"} standing
+          <span className="px-2.5 py-0.5 rounded-pill bg-[#FFF200] border border-[#0A0A0A] text-[11px] font-bold">
+            {worker.standing === "good" || !worker.standing ? "Good" : worker.standing} standing
           </span>
         </div>
 
@@ -102,7 +102,7 @@ export default function MyScorePage() {
             key={metric.label}
             className="p-5 rounded-panel bg-white border-[1.5px] border-[#0A0A0A] flex flex-col justify-center gap-1.5"
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#0A0A0A]/60">
+            <span className="text-xs font-bold text-[#0A0A0A]/75">
               {metric.label}
             </span>
             <span className="font-mono text-2xl font-bold">{metric.value}</span>

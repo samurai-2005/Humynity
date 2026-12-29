@@ -46,13 +46,13 @@ export function RadarPulse({
           </>
         )}
         <div
-          className={`relative w-16 h-16 rounded-full border-[1.5px] border-[#0A0A0A] shadow-[0_3px_0_#0A0A0A] flex items-center justify-center ${coreClass}`}
+          className={`relative w-16 h-16 rounded-full border-[1.5px] border-[#0A0A0A] shadow-[0_2px_0_#0A0A0A] flex items-center justify-center ${coreClass}`}
         >
           <Radio className={`w-7 h-7 ${active ? "animate-pulse" : ""}`} />
         </div>
       </div>
       {label && (
-        <span className="text-xs font-bold uppercase tracking-wider text-[#0A0A0A]/75">
+        <span className="text-xs font-bold text-[#0A0A0A]/75">
           {label}
         </span>
       )}

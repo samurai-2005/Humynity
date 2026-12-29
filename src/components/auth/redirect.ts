@@ -1,4 +1,4 @@
-const DEFAULT_SIGNED_IN_PATH = "/dashboard";
+const DEFAULT_SIGNED_IN_PATH = "/buyer";
 
 /** Reads ?next= from the current URL, allowing only same-origin paths. */
 export function getPostLoginPath(): string {

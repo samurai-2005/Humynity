@@ -26,7 +26,7 @@ export function NotExpertCard({ description }: { description: string }) {
       <h2 className="font-serif text-2xl font-bold">Become an expert first</h2>
       <p className="text-sm text-[#0A0A0A]/70 max-w-md mx-auto">{description}</p>
       <Link
-        href="/worker/onboarding"
+        href="/expert/onboarding"
         className="btn-tactile inline-flex items-center h-11 px-6 rounded-pill border-[1.5px] border-[#0A0A0A] bg-[#FFF200] text-xs font-bold shadow-[0_2px_0_#0A0A0A]"
       >
         Start onboarding

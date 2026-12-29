@@ -1,89 +1,83 @@
-const PASS_PERCENTAGE = 60;
+import {
+  DOMAIN_QUESTIONS,
+  PRACTICE_QUESTIONS,
+  type BankQuestion,
+} from "@/components/onboarding/question-bank";
+
+/** Out of 100. */
+export const PASS_SCORE = 60;
+export const TEST_DURATION_SECONDS = 10 * 60;
+const DOMAIN_QUESTION_COUNT = 5;
+const PRACTICE_QUESTION_COUNT = 3;
+/** Eight questions give passing scores of 63, 75, 88, and 100, so every tier can be reached. */
+export const TEST_QUESTION_COUNT = DOMAIN_QUESTION_COUNT + PRACTICE_QUESTION_COUNT;
+const MAX_TEST_DOMAINS = 3;
+
+export type Tier = "T1" | "T2" | "T3" | "T4";
+
+/** Lowest score out of 100 for each tier, highest tier first. */
+export const TIER_BANDS: ReadonlyArray<{ tier: Tier; min: number }> = [
+  { tier: "T4", min: 93 },
+  { tier: "T3", min: 85 },
+  { tier: "T2", min: 75 },
+  { tier: "T1", min: PASS_SCORE },
+];
+
+/** Null below the pass mark. */
+export function getTier(testScore: number): Tier | null {
+  return TIER_BANDS.find((band) => testScore >= band.min)?.tier ?? null;
+}
 
 export interface SkillTestQuestion {
   id: string;
-  skill: string;
+  topic: string;
   prompt: string;
   options: string[];
   correctIndex: number;
 }
 
 export interface SkillTestResult {
-  score: number;
+  correctCount: number;
   total: number;
-  percentage: number;
-  passed: boolean;
+  /** Out of 100. Saved as workers.test_score. */
+  testScore: number;
+  /** Null when the test wasn't passed. */
+  tier: Tier | null;
   autoSubmitted: boolean;
+  breakdown: Array<{ id: string; topic: string; prompt: string; correct: boolean; answered: boolean }>;
 }
 
-/** Work-practice questions, phrased around the specialist's own domains. */
-export function getSkillTestQuestions(domains: string[]): SkillTestQuestion[] {
-  const s0 = domains[0];
-  const s1 = domains[1] ?? s0;
-  const s2 = domains[2] ?? s0;
+function shuffle<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
-  return [
-    {
-      id: "q1",
-      skill: s0,
-      prompt: `A buyer submits a tight brief in ${s0} with two ambiguous edge cases. What is the strongest first step before starting execution?`,
-      options: [
-        "Assume the fastest path and send the finished file without checking.",
-        "Highlight both edge cases concisely in the workplace chat with your recommended default.",
-        "Wait silently until the buyer sends a follow-up message.",
-        "Cancel the task immediately because the brief is imperfect.",
-      ],
-      correctIndex: 1,
-    },
-    {
-      id: "q2",
-      skill: s0,
-      prompt: `When delivering work inside ${s0}, which handoff package creates the highest buyer confidence?`,
-      options: [
-        "Only raw unorganized drafts with no summary.",
-        "A short summary of changes, key assumptions, and clear next-step verification checks.",
-        "Screenshots only with zero explanations.",
-        "A link to an unrelated external template.",
-      ],
-      correctIndex: 1,
-    },
-    {
-      id: "q3",
-      skill: s1,
-      prompt: `You notice midway through a ${s1} task that a dependency will delay delivery by 2 hours. What should you do?`,
-      options: [
-        "Flag the blocker early in chat, share partial progress, and propose an updated ETA.",
-        "Say nothing and submit late without explanation.",
-        "Submit incomplete placeholder work and mark it done.",
-        "Ask the buyer to repost the job from scratch.",
-      ],
-      correctIndex: 0,
-    },
-    {
-      id: "q4",
-      skill: s2,
-      prompt: `Before finalizing a ${s2} deliverable containing figures or metrics, which check is non-negotiable?`,
-      options: [
-        "Skip verification to save five minutes.",
-        "Cross-check totals, units, and edge inputs against the buyer's source brief.",
-        "Round every number arbitrarily so the table looks shorter.",
-        "Remove source assumptions so nobody asks questions.",
-      ],
-      correctIndex: 1,
-    },
-    {
-      id: "q5",
-      skill: s0,
-      prompt: `After receiving constructive revision feedback on a completed milestone, what reflects Humynity's quality standard?`,
-      options: [
-        "Acknowledge the exact points, apply targeted fixes promptly, and confirm what changed.",
-        "Argue against all feedback before reading it carefully.",
-        "Ignore the message until escrow expires.",
-        "Deliver an entirely different project scope without approval.",
-      ],
-      correctIndex: 0,
-    },
-  ];
+function toQuestion([prompt, correct, ...wrong]: BankQuestion, topic: string): SkillTestQuestion {
+  const options = shuffle([correct, ...wrong]);
+  return { id: prompt, topic, prompt, options, correctIndex: options.indexOf(correct) };
+}
+
+/** Draws a fresh test: questions from up to three chosen domains, plus some on working with buyers. */
+export function buildSkillTest(domains: string[]): SkillTestQuestion[] {
+  const pools = domains
+    .filter((domain) => DOMAIN_QUESTIONS[domain])
+    .slice(0, MAX_TEST_DOMAINS)
+    .map((domain) => ({ domain, questions: shuffle(DOMAIN_QUESTIONS[domain]) }));
+
+  const questions: SkillTestQuestion[] = [];
+  for (let i = 0; pools.length > 0 && i < DOMAIN_QUESTION_COUNT; i++) {
+    const { domain, questions: pool } = pools[i % pools.length];
+    const next = pool.pop();
+    if (next) questions.push(toQuestion(next, domain));
+  }
+  for (const question of shuffle(PRACTICE_QUESTIONS).slice(0, PRACTICE_QUESTION_COUNT)) {
+    questions.push(toQuestion(question, "Working with buyers"));
+  }
+  return questions;
 }
 
 export function evaluateSkillTest(
@@ -91,8 +85,15 @@ export function evaluateSkillTest(
   answers: Record<string, number>,
   autoSubmitted: boolean
 ): SkillTestResult {
-  const total = questions.length;
-  const score = questions.filter((q) => answers[q.id] === q.correctIndex).length;
-  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-  return { score, total, percentage, passed: percentage >= PASS_PERCENTAGE, autoSubmitted };
+  const breakdown = questions.map(({ id, topic, prompt, correctIndex }) => ({
+    id,
+    topic,
+    prompt,
+    correct: answers[id] === correctIndex,
+    answered: answers[id] !== undefined,
+  }));
+  const total = breakdown.length;
+  const correctCount = breakdown.filter((item) => item.correct).length;
+  const testScore = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+  return { correctCount, total, testScore, tier: getTier(testScore), autoSubmitted, breakdown };
 }

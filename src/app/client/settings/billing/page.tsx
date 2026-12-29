@@ -1,181 +1,166 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { ErrorCard, LoadingCard } from "@/components/profile/WorkerState";
+import { formatINR, formatShortDate } from "@/components/ui/format";
 import { createClient } from "@/lib/supabase/client";
 
 interface EscrowReceipt {
   id: string;
-  title: string;
-  base_budget: number;
-  platform_fee: number;
-  total_escrow: number;
+  title: string | null;
+  total_escrow: number | string | null;
   status: string;
   created_at: string;
   razorpay_order_id: string | null;
   razorpay_payment_id: string | null;
 }
 
+function describeReceipt(receipt: EscrowReceipt): { label: string; tone: string } {
+  if (!receipt.razorpay_payment_id) return { label: "Not paid", tone: "bg-white" };
+  if (receipt.status === "rated") return { label: "Released", tone: "bg-[#FFF200]" };
+  if (receipt.status === "cancelled") return { label: "Cancelled", tone: "bg-[#EC008C]/15" };
+  return { label: "In escrow", tone: "bg-[#00AEEF]/25" };
+}
+
 export default function ClientBillingPage() {
-  const router = useRouter();
-  const supabase = createClient();
+  const { user } = useAuth();
+  const userId = user?.id;
+  const supabase = useMemo(() => createClient(), []);
 
   const [preferredUpi, setPreferredUpi] = useState("");
-  const [savingUpi, setSavingUpi] = useState(false);
-  const [receipts, setReceipts] = useState<EscrowReceipt[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [receipts, setReceipts] = useState<EscrowReceipt[] | "error" | null>(null);
 
   useEffect(() => {
-    async function loadClientBilling() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        router.replace("/login");
-        return;
-      }
-
-      // 1. Load saved client metadata
-      if (user.user_metadata?.preferred_upi) {
-        setPreferredUpi(user.user_metadata.preferred_upi);
-      }
-
-      // 2. Fetch past escrow transactions
-      const { data: gigs } = await supabase
+    if (!userId) return;
+    let isMounted = true;
+    Promise.all([
+      supabase.auth.getUser(),
+      supabase
         .from("gigs")
-        .select("id, title, base_budget, platform_fee, total_escrow, status, created_at, razorpay_order_id, razorpay_payment_id")
-        .eq("poster_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (gigs) {
-        setReceipts(gigs as EscrowReceipt[]);
-      }
-      setLoading(false);
-    }
-
-    loadClientBilling();
-  }, [router, supabase]);
+        .select("id, title, total_escrow, status, created_at, razorpay_order_id, razorpay_payment_id")
+        .eq("poster_id", userId)
+        .order("created_at", { ascending: false }),
+    ]).then(([auth, gigs]) => {
+      if (!isMounted) return;
+      setPreferredUpi(auth.data.user?.user_metadata?.preferred_upi ?? "");
+      if (gigs.error) console.error("[Billing] Load error:", gigs.error);
+      setReceipts(gigs.error ? "error" : (gigs.data as EscrowReceipt[]));
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [supabase, userId]);
 
   const handleSaveUpi = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!preferredUpi.includes("@")) {
-      alert("Please enter a valid UPI ID (e.g. yourname@okhdfcbank)");
+      setMessage({ tone: "error", text: "A UPI ID looks like name@okicici." });
       return;
     }
-
-    setSavingUpi(true);
-    const { error } = await supabase.auth.updateUser({
-      data: { preferred_upi: preferredUpi.trim() },
-    });
-
-    if (error) {
-      alert("Failed to save UPI preference: " + error.message);
-    } else {
-      alert("Preferred UPI ID saved for fast escrow checkout!");
-    }
-    setSavingUpi(false);
+    setSaving(true);
+    setMessage(null);
+    const { error } = await supabase.auth.updateUser({ data: { preferred_upi: preferredUpi.trim() } });
+    setSaving(false);
+    setMessage(
+      error
+        ? { tone: "error", text: error.message || "We couldn't save your UPI ID. Please try again." }
+        : { tone: "ok", text: "UPI ID saved." }
+    );
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center text-xs text-[var(--text-secondary)]">
-        Loading billing & escrow records...
-      </div>
-    );
-  }
+  if (!receipts) return <LoadingCard label="Loading your billing..." />;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] p-8 text-[var(--text-primary)] flex justify-center">
-      <div className="w-full max-w-3xl space-y-8">
+    <div className="w-full space-y-6">
+      <div className="space-y-1">
+        <h1 className="font-serif text-3xl sm:text-4xl font-bold">Payment and billing</h1>
+        <p className="text-sm text-[#0A0A0A]/70">Your payment preference and every escrow payment you&apos;ve made.</p>
+      </div>
+
+      <form
+        onSubmit={handleSaveUpi}
+        noValidate
+        className="p-6 rounded-panel bg-white border-[1.5px] border-[#0A0A0A] space-y-4"
+      >
         <div>
-          <h1 className="text-3xl font-bold tracking-tight mb-1">Billing & Payment Settings</h1>
-          <p className="text-[var(--text-secondary)] text-xs">
-            Manage your payment preferences and review past escrow authorizations.
-          </p>
+          <h2 className="font-serif text-xl font-bold">Preferred UPI ID</h2>
+          <p className="text-xs text-[#0A0A0A]/70 mt-1">Keep the UPI ID you usually pay with on your account.</p>
         </div>
-
-        {/* UPI Pre-population Box */}
-        <div data-interactive="card" data-reveal="true" className="card-elevate bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-panel p-6 shadow-sm space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold mb-1">Default UPI Method</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Enter your UPI VPA to auto-fill Razorpay Checkout when depositing funds into escrow.
-            </p>
-          </div>
-
-          <form onSubmit={handleSaveUpi} className="flex gap-3">
-            <input
-              type="text"
-              placeholder="e.g. mobile@paytm or name@okhdfcbank"
-              value={preferredUpi}
-              onChange={(e) => setPreferredUpi(e.target.value)}
-              required
-              className="flex-1 h-11 px-4 rounded-input border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-sm focus:outline-none focus:border-[var(--brand-blue)] focus:ring-2 focus:ring-[var(--brand-blue)]/20"
-            />
-            <button
-              type="submit"
-              disabled={savingUpi}
-              className="btn-tactile h-11 px-6 rounded-pill bg-[var(--brand-blue)] hover:opacity-90 text-[#0A0A0A] font-medium text-xs disabled:opacity-50"
-            >
-              {savingUpi ? "Saving..." : "Save UPI"}
-            </button>
-          </form>
-
-          <p className="text-[11px] text-[var(--text-secondary)]">
-            ⚡ On mobile devices, Razorpay automatically launches Google Pay, PhonePe, or Paytm with zero manual entry.
-          </p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="text"
+            aria-label="Preferred UPI ID"
+            autoComplete="off"
+            value={preferredUpi}
+            onChange={(e) => setPreferredUpi(e.target.value)}
+            placeholder="name@okicici"
+            className="w-full sm:flex-1 min-w-0 h-11 px-3.5 rounded-input border-[1.5px] border-[#0A0A0A] bg-white font-mono text-sm"
+          />
+          <button
+            type="submit"
+            disabled={saving}
+            className="btn-tactile h-11 px-6 rounded-pill border-[1.5px] border-[#0A0A0A] bg-[#00AEEF] text-xs font-bold shadow-[0_2px_0_#0A0A0A] cursor-pointer disabled:opacity-60"
+          >
+            {saving ? "Saving..." : "Save UPI ID"}
+          </button>
         </div>
+        {message && (
+          <p
+            role={message.tone === "error" ? "alert" : "status"}
+            className={`text-xs font-bold ${message.tone === "error" ? "text-[#EC008C]" : ""}`}
+          >
+            {message.text}
+          </p>
+        )}
+      </form>
 
-        {/* Escrow Transaction History */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold">Escrow Authorization History</h2>
-
+      {receipts === "error" ? (
+        <ErrorCard message="We couldn't load your payments. Please refresh the page." />
+      ) : (
+        <section className="rounded-panel bg-white border-[1.5px] border-[#0A0A0A] overflow-hidden">
+          <h2 className="px-6 py-4 border-b border-[#0A0A0A]/15 font-serif text-xl font-bold">Escrow payments</h2>
           {receipts.length === 0 ? (
-            <div className="p-8 text-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-panel text-xs text-[var(--text-secondary)]">
-              No escrow charges recorded yet.
-            </div>
+            <p className="px-6 py-8 text-sm text-[#0A0A0A]/65">Payments appear here once you post a task.</p>
           ) : (
-            <div className="overflow-x-auto bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-panel">
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[var(--bg-canvas)] text-[var(--text-secondary)] uppercase tracking-wider font-semibold border-b border-[var(--border-hairline)]">
+                <thead className="bg-[#0A0A0A]/5 border-b border-[#0A0A0A]/15">
                   <tr>
-                    <th className="p-4">Date</th>
-                    <th className="p-4">Task</th>
-                    <th className="p-4">Escrow Total</th>
-                    <th className="p-4">Razorpay Order</th>
-                    <th className="p-4">Status</th>
+                    <th className="px-6 py-3 font-bold">Task</th>
+                    <th className="px-6 py-3 font-bold">Date</th>
+                    <th className="px-6 py-3 font-bold">Razorpay order</th>
+                    <th className="px-6 py-3 font-bold text-right">Total</th>
+                    <th className="px-6 py-3 font-bold text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {receipts.map((item) => (
-                    <tr key={item.id} className="hover:bg-[var(--bg-subtle)]">
-                      <td className="p-4 text-[var(--text-secondary)] font-mono">
-                        {new Date(item.created_at).toLocaleDateString()}
-                      </td>
-                      <td className="p-4 font-semibold">{item.title}</td>
-                      <td className="p-4 font-mono font-bold">₹{item.total_escrow}</td>
-                      <td className="p-4 font-mono text-[11px] text-[var(--text-secondary)] truncate max-w-[140px]">
-                        {item.razorpay_order_id || "N/A"}
-                      </td>
-                      <td className="p-4">
-                        <span
-                          className={`px-2 py-0.5 rounded-pill text-[10px] font-bold uppercase ${
-                            item.status === "rated"
-                              ? "bg-[var(--brand-yellow)] text-[var(--text-primary)]"
-                              : item.status === "cancelled"
-                              ? "bg-[var(--brand-pink)]/10 text-[var(--brand-pink)]"
-                              : "bg-[var(--brand-blue-soft)] text-[var(--text-primary)]"
-                          }`}
-                        >
-                          {item.status === "rated" ? "Settled" : item.status === "cancelled" ? "Refunded" : "In Escrow"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-[#0A0A0A]/10">
+                  {receipts.map((receipt) => {
+                    const { label, tone } = describeReceipt(receipt);
+                    return (
+                      <tr key={receipt.id}>
+                        <td className="px-6 py-3.5 font-bold">{receipt.title || "Untitled task"}</td>
+                        <td className="px-6 py-3.5 font-mono whitespace-nowrap">{formatShortDate(receipt.created_at)}</td>
+                        <td className="px-6 py-3.5 font-mono text-[#0A0A0A]/65">{receipt.razorpay_order_id || "—"}</td>
+                        <td className="px-6 py-3.5 font-mono font-bold text-right">
+                          {formatINR(Number(receipt.total_escrow) || 0)}
+                        </td>
+                        <td className="px-6 py-3.5 text-right">
+                          <span className={`px-2.5 py-0.5 rounded-pill border border-[#0A0A0A] text-[11px] font-bold whitespace-nowrap ${tone}`}>
+                            {label}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
-      </div>
+        </section>
+      )}
     </div>
   );
 }
