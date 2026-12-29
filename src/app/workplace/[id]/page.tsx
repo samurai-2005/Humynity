@@ -144,7 +144,7 @@ export default function WorkplacePage() {
       : null;
   useReportWorkplaceRole(role);
   const belongsOnRadar =
-    role === "client" && (gig?.status === "searching" || gig?.status === "unmatched");
+    role === "client" && ["pending_payment", "searching", "unmatched"].includes(gig?.status ?? "");
 
   useEffect(() => {
     if (belongsOnRadar) router.replace(`/buyer/radar?gigId=${gigId}`);

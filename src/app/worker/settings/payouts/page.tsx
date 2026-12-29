@@ -29,9 +29,8 @@ export default function PayoutSettingsPage() {
     if (!userId) return;
     let isMounted = true;
     supabase
-      .from("workers")
+      .rpc("get_my_worker")
       .select("is_pan_verified, payout_method, account_holder_name, ifsc_code, upi_id")
-      .eq("worker_id", userId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (!isMounted) return;

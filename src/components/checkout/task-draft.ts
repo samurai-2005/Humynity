@@ -10,6 +10,13 @@ export interface TaskDraft {
   timeLimitHours: number;
 }
 
+/** What Razorpay Checkout returns after a payment. /api/escrow/verify checks the signature. */
+export interface PaymentProof {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
 const DRAFT_KEY = "humynity:task-draft";
 const paymentKey = (gigId: string) => `humynity:payment:${gigId}`;
 
@@ -32,13 +39,19 @@ export function clearTaskDraft(): void {
   sessionStorage.removeItem(DRAFT_KEY);
 }
 
-/** Remembers the payment id until /api/dispatch has stored it, so a failed dispatch call can be retried. */
-export function rememberPayment(gigId: string, paymentId: string): void {
-  sessionStorage.setItem(paymentKey(gigId), paymentId);
+/** Remembers the payment in this tab, so a failed /api/escrow/verify call can be retried. */
+export function rememberPayment(gigId: string, proof: PaymentProof): void {
+  sessionStorage.setItem(paymentKey(gigId), JSON.stringify(proof));
 }
 
-export function recallPayment(gigId: string): string | null {
-  return typeof window === "undefined" ? null : sessionStorage.getItem(paymentKey(gigId));
+export function recallPayment(gigId: string): PaymentProof | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const proof = JSON.parse(sessionStorage.getItem(paymentKey(gigId)) ?? "null") as PaymentProof | null;
+    return proof?.razorpay_signature ? proof : null;
+  } catch {
+    return null;
+  }
 }
 
 /** gigs has no deliverables column, so they travel inside the description. */

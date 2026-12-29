@@ -51,11 +51,10 @@ export default function PayoutPage() {
     (workerId: string) =>
       Promise.all([
         supabase
-          .from("workers")
+          .rpc("get_my_worker")
           .select(
             "pan_number, is_pan_verified, payout_method, account_holder_name, masked_account_number, ifsc_code, upi_id, terms_accepted"
           )
-          .eq("worker_id", workerId)
           .maybeSingle(),
         supabase
           .from("gigs")
@@ -128,7 +127,11 @@ export default function PayoutPage() {
     setSaving(true);
     try {
       if (!worker.is_pan_verified) {
-        await postJson(supabase, "/api/worker/verify-pan", { workerId: userId, panNumber });
+        await postJson(supabase, "/api/worker/verify-pan", {
+          workerId: userId,
+          panNumber,
+          accountName: worker.account_holder_name || user.fullName,
+        });
       }
       // payout-setup overwrites every payout column, so panNumber must always be sent.
       await postJson(supabase, "/api/worker/payout-setup", {

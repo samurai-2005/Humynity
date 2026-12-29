@@ -1,44 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-);
-
-async function getAuthenticatedUser(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ")) {
-    const token = authHeader.slice(7).trim();
-    if (token) {
-      const { data, error } = await supabase.auth.getUser(token);
-      if (!error && data?.user) return data.user;
-    }
-  }
-
-  try {
-    const cookieStore = await cookies();
-    for (const c of cookieStore.getAll()) {
-      if (/^sb-.*-auth-token$/.test(c.name) && c.value) {
-        const raw = c.value.startsWith("base64-")
-          ? Buffer.from(c.value.slice(7), "base64").toString("utf8")
-          : c.value;
-        const parsed = JSON.parse(raw);
-        const token = Array.isArray(parsed) ? parsed[0] : parsed?.access_token;
-        if (typeof token === "string" && token) {
-          const { data, error } = await supabase.auth.getUser(token);
-          if (!error && data?.user) return data.user;
-        }
-      }
-    }
-  } catch {
-    // Ignore malformed cookies
-  }
-
-  return null;
-}
+import { errorMessage, getAuthenticatedUser, supabaseAdmin as supabase } from "@/lib/server/auth";
+import { syncWorkerCapacity } from "@/lib/server/capacity";
 
 export async function POST(req: Request) {
   try {
@@ -124,7 +86,7 @@ export async function POST(req: Request) {
 
     // 2. Identify target gig by UUID or Razorpay Order ID and prevent self-claiming
     const isOrderId = typeof gigId === "string" && gigId.startsWith("order_");
-    let lookupQuery = supabase.from("gigs").select("id, poster_id, status, worker_id");
+    let lookupQuery = supabase.from("gigs").select("id, poster_id, razorpay_payment_id, candidate_worker_id, dispatch_expires_at");
 
     if (isOrderId) {
       lookupQuery = lookupQuery.eq("razorpay_order_id", gigId);
@@ -148,7 +110,45 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. ATOMIC LOCK: Update row ONLY if worker_id is still NULL and status is 'searching'
+    if (!targetGig.razorpay_payment_id) {
+      return NextResponse.json(
+        { success: false, message: "This task hasn't been paid for yet." },
+        { status: 409 }
+      );
+    }
+
+    if (targetGig.candidate_worker_id !== user.id) {
+      return NextResponse.json(
+        { success: false, message: "This task isn't offered to you." },
+        { status: 403 }
+      );
+    }
+
+    const now = new Date().toISOString();
+    if (!targetGig.dispatch_expires_at || Date.parse(targetGig.dispatch_expires_at) <= Date.parse(now)) {
+      return NextResponse.json(
+        { success: false, message: "Your 60-second offer for this task has expired." },
+        { status: 410 }
+      );
+    }
+
+    // 3. Take the specialist's only slot first, so two claims at once can't both succeed
+    const { data: slot, error: slotErr } = await supabase
+      .from("workers")
+      .update({ capacity: 0 })
+      .eq("worker_id", user.id)
+      .gt("capacity", 0)
+      .select("worker_id")
+      .maybeSingle();
+    if (slotErr) throw slotErr;
+    if (!slot) {
+      return NextResponse.json(
+        { success: false, message: "Specialist capacity is full (0 slots available)." },
+        { status: 429 }
+      );
+    }
+
+    // 4. ATOMIC LOCK: repeats every condition, because the offer may have changed since it was read
     const { data: lockedGig, error: lockErr } = await supabase
       .from("gigs")
       .update({
@@ -157,13 +157,18 @@ export async function POST(req: Request) {
         dispatch_expires_at: null,
         status: "locked",
         lifecycle_state: "in_progress",
-        locked_at: new Date().toISOString(),
+        locked_at: now,
       })
       .eq("id", targetGig.id)
       .is("worker_id", null)
       .eq("status", "searching")
-      .select("id, time_limit_hours")
+      .eq("candidate_worker_id", user.id)
+      .gt("dispatch_expires_at", now)
+      .not("razorpay_payment_id", "is", null)
+      .select("id")
       .maybeSingle();
+
+    if (lockErr || !lockedGig) await syncWorkerCapacity(user.id);
 
     if (lockErr) {
       console.error("[Claim API] Lock Error:", lockErr);
@@ -177,17 +182,11 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           success: false,
-          message: "This task was claimed by another specialist in the dispatch queue.",
+          message: "This offer has ended or the task is no longer available.",
         },
         { status: 409 }
       );
     }
-
-    // 4. Enforce Hard Capacity Gate: decrement worker capacity to 0
-    await supabase
-      .from("workers")
-      .update({ capacity: 0 })
-      .eq("worker_id", user.id);
 
     console.log(`[Claim API] Task ${lockedGig.id} atomically locked to specialist ${user.id}`);
 
@@ -196,8 +195,8 @@ export async function POST(req: Request) {
       message: "Gig successfully locked and capacity allocated.",
       gigId: lockedGig.id,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[Claim API] Exception:", err);
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ success: false, message: errorMessage(err) }, { status: 500 });
   }
 }

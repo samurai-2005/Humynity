@@ -83,7 +83,7 @@ export default function ExpertDashboardPage() {
   const loadExpert = useCallback(async () => {
     if (!userId) return;
     const [workerResult, gigsResult] = await Promise.all([
-      supabase.from("workers").select(EXPERT_COLUMNS).eq("worker_id", userId).maybeSingle(),
+      supabase.rpc("get_my_worker").select(EXPERT_COLUMNS).maybeSingle(),
       supabase
         .from("gigs")
         .select("id, title, primary_category, base_budget, status, created_at, delivered_at")
@@ -193,13 +193,13 @@ export default function ExpertDashboardPage() {
       .from("workers")
       .update({ is_online: !isOnline })
       .eq("worker_id", userId)
-      .select(EXPERT_COLUMNS)
+      .select("is_online")
       .maybeSingle();
     if (error || !data) {
       console.error("[Expert] Radar toggle error:", error);
       setNotice("We couldn't update your radar. Please try again.");
     } else {
-      setExpert(data as ExpertRow);
+      setExpert((prev) => prev && { ...prev, is_online: data.is_online });
     }
     setToggling(false);
   };
@@ -207,6 +207,22 @@ export default function ExpertDashboardPage() {
   const dismissOffer = (gigId: string) => {
     dismissedOffers.current.add(gigId);
     setOffer(null);
+  };
+
+  /** Tells the server too, so the next expert is asked now instead of after the 60 seconds. */
+  const handlePass = async (gigId: string) => {
+    dismissOffer(gigId);
+    try {
+      const res = await fetch("/api/dispatch/decline", {
+        method: "POST",
+        headers: await getAuthHeaders(supabase),
+        body: JSON.stringify({ gigId }),
+      });
+      if (!res.ok) console.error("[Expert] Pass error:", await res.json().catch(() => null));
+    } catch (err) {
+      // Not urgent: the offer also ends by itself.
+      console.error("[Expert] Pass error:", err);
+    }
   };
 
   const handleClaim = async () => {
@@ -391,7 +407,7 @@ export default function ExpertDashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => dismissOffer(liveOffer.gigId)}
+              onClick={() => handlePass(liveOffer.gigId)}
               disabled={claiming}
               className="h-12 px-6 rounded-pill border-[1.5px] border-[#0A0A0A] bg-white text-xs font-bold cursor-pointer disabled:opacity-60"
             >

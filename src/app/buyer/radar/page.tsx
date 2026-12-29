@@ -7,7 +7,7 @@ import { CheckCircle2, RefreshCcw } from "lucide-react";
 import { getAuthHeaders } from "@/components/auth/api-headers";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getErrorMessage } from "@/components/auth/errors";
-import { dispatchGig } from "@/components/checkout/escrow";
+import { dispatchGig, verifyPayment } from "@/components/checkout/escrow";
 import { recallPayment } from "@/components/checkout/task-draft";
 import { RadarPulse } from "@/components/matching/RadarPulse";
 import { ErrorCard, LoadingCard } from "@/components/profile/WorkerState";
@@ -82,8 +82,10 @@ function RadarView({ gigId, userId }: { gigId: string; userId: string }) {
     if (claimed && realGigId) router.replace(`/workplace/${realGigId}`);
   }, [claimed, realGigId, router]);
 
-  const isPaid = Boolean(gig && (gig.razorpay_payment_id || recallPayment(gig.id)));
-  const isSearching = gig?.status === "searching" && isPaid;
+  const isPendingPayment = gig?.status === "pending_payment";
+  // The remembered proof covers the moments between paying and the server confirming it.
+  const isPaid = Boolean(gig && (gig.razorpay_payment_id || (isPendingPayment && recallPayment(gig.id))));
+  const isSearching = (gig?.status === "searching" || isPendingPayment) && isPaid;
   const offerSecondsLeft = gig?.dispatch_expires_at
     ? Math.max(0, Math.ceil((Date.parse(gig.dispatch_expires_at) - now) / 1000))
     : 0;
@@ -96,7 +98,10 @@ function RadarView({ gigId, userId }: { gigId: string; userId: string }) {
     setAction("dispatch");
     setActionError(null);
     try {
-      await dispatchGig({ gigId: realGigId, paymentId: recallPayment(realGigId) ?? undefined });
+      const proof = isPendingPayment ? recallPayment(realGigId) : null;
+      // Verifying also sends the first offer.
+      if (proof) await verifyPayment(proof);
+      else await dispatchGig(realGigId);
     } catch (err) {
       setActionError(getErrorMessage(err, "We couldn't alert the next expert. Please try again."));
     } finally {
@@ -105,7 +110,7 @@ function RadarView({ gigId, userId }: { gigId: string; userId: string }) {
       dispatchingRef.current = false;
       setAction(null);
     }
-  }, [loadGig, realGigId]);
+  }, [isPendingPayment, loadGig, realGigId]);
 
   // Nothing on the server moves the search on when an offer lapses, so this page does it.
   useEffect(() => {
@@ -164,7 +169,7 @@ function RadarView({ gigId, userId }: { gigId: string; userId: string }) {
   );
   const isUnmatched = gig.status === "unmatched";
   const isCancelled = gig.status === "cancelled";
-  const isUnpaid = gig.status === "searching" && !isPaid;
+  const isUnpaid = (gig.status === "searching" || isPendingPayment) && !isPaid;
 
   const view = claimed
     ? {

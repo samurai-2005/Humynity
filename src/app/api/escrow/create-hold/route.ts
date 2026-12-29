@@ -1,22 +1,20 @@
 import { NextResponse } from "next/server";
 import Razorpay from "razorpay";
-import { createClient } from "@supabase/supabase-js";
+import { findWorkArea } from "@/lib/constants/categories";
+import { errorMessage, getAuthenticatedUser, supabaseAdmin } from "@/lib/server/auth";
 
-const razorpay = new Razorpay({
-  key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID!,
-  key_secret: process.env.RAZORPAY_KEY_SECRET!,
-});
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+const MIN_BUDGET_INR = 500;
+const MAX_HOURS = 168;
 
 export async function POST(req: Request) {
   try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized: Please sign in." }, { status: 401 });
+    }
+
     const body = await req.json();
     const {
-      posterId,
       title,
       description,
       baseBudget,
@@ -33,61 +31,63 @@ export async function POST(req: Request) {
     } = body;
 
     // 1. Strict Server-Side Validation
-    if (!posterId) {
-      return NextResponse.json(
-        { error: "Unauthorized: Missing authenticated poster identity" },
-        { status: 401 }
-      );
-    }
-
     const numBudget = Math.floor(Number(baseBudget));
-    if (isNaN(numBudget) || numBudget < 500) {
+    if (!Number.isFinite(numBudget) || numBudget < MIN_BUDGET_INR) {
       return NextResponse.json(
-        { error: "Minimum base budget is ₹500" },
+        { error: `Minimum base budget is ₹${MIN_BUDGET_INR}` },
         { status: 400 }
       );
     }
+    const hours = Number(timeLimit) || 2;
+    if (hours <= 0 || hours > MAX_HOURS) {
+      return NextResponse.json(
+        { error: `The time limit must be at most ${MAX_HOURS} hours.` },
+        { status: 400 }
+      );
+    }
+    // Dispatch matches categories exactly, so an unknown one could be paid for but never matched.
+    const area = findWorkArea(typeof category === "string" ? category : null);
+    if (!area) {
+      return NextResponse.json({ error: "Choose a valid task category." }, { status: 400 });
+    }
 
     // 2. Compute fee and escrow (30% platform & tax overhead)
-    const platformFee = Math.round(numBudget * 0.30);
+    const platformFee = Math.round(numBudget * 0.3);
     const totalEscrow = numBudget + platformFee;
-    const escrowPaise = totalEscrow * 100;
 
-    // 3. Create the Razorpay Order with payment_capture = false (Auth Hold)
-    const orderPayload = {
-      amount: escrowPaise,
+    // 3. Create the order. The payment is captured by /api/escrow/verify or the Razorpay webhook.
+    const razorpay = new Razorpay({
+      key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID!,
+      key_secret: process.env.RAZORPAY_KEY_SECRET!,
+    });
+    const order = await razorpay.orders.create({
+      amount: totalEscrow * 100,
       currency: "INR",
       receipt: `rcpt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      payment_capture: false, // Authorize / Manual Escrow Hold
+      payment_capture: false,
       notes: {
-        category: category || "General",
-        poster_id: posterId,
-        execution_mode: executionMode || "async_task",
+        category: area.label,
+        poster_id: user.id,
+        execution_mode: executionMode === "live_workspace" ? "live_workspace" : "async_task",
       },
-    };
+    });
 
-    const order = (await razorpay.orders.create(orderPayload as any)) as {
-      id: string;
-      amount: number | string;
-      currency: string;
-    };
-
-    // 4. Persist task to Supabase with triage metadata
-    const { data: gig, error: dbError } = await supabase
+    // 4. Persist the task. It stays out of matching until its payment is verified.
+    const { data: gig, error: dbError } = await supabaseAdmin
       .from("gigs")
       .insert({
-        poster_id: posterId,
+        poster_id: user.id,
         title: title || "New Gig Task",
         description: description || "",
-        primary_category: category || "Code Review",
-        required_skills: selectedSkills || [],
-        time_limit_hours: Number(timeLimit) || 2,
+        primary_category: area.label,
+        required_skills: Array.isArray(selectedSkills) ? selectedSkills : [],
+        time_limit_hours: hours,
         base_budget: numBudget,
         platform_fee: platformFee,
         total_escrow: totalEscrow,
         razorpay_order_id: order.id,
-        status: "searching",
-        lifecycle_state: "searching",
+        status: "pending_payment",
+        lifecycle_state: "pending_payment",
         // Extended Triage Fields
         execution_mode: executionMode === "live_workspace" ? "live_workspace" : "async_task",
         mode_rationale: modeRationale || null,
@@ -107,17 +107,16 @@ export async function POST(req: Request) {
       );
     }
 
-    // 5. Return both Razorpay Order ID and database UUID
     return NextResponse.json({
       orderId: order.id,
       gigId: gig.id,
       amount: Number(order.amount),
       currency: order.currency,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[Escrow Create Hold Error]:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create escrow hold" },
+      { error: errorMessage(error, "Failed to create escrow hold") },
       { status: 500 }
     );
   }

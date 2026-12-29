@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getAuthHeaders } from "@/components/auth/api-headers";
 import { useAuth, type AuthUser } from "@/components/auth/AuthProvider";
 import { submitKyc, type KycValues } from "@/components/onboarding/kyc";
 import { OnboardingProgress } from "@/components/onboarding/OnboardingProgress";
@@ -110,32 +111,24 @@ function OnboardingFlow({ user, initialWorker }: { user: AuthUser; initialWorker
 
   /**
    * Creates the worker row with radar offline. The KYC APIs only update an existing row, so this runs first.
-   * A row that already exists keeps its standing and capacity.
+   * The server takes the score and tier from the graded attempt.
    */
   const saveProfile = async () => {
     if (!testResult?.tier) throw new Error("Pass the skill test before you continue.");
-    const profile = {
-      categories,
-      skills,
-      test_score: testResult.testScore,
-      tier: testResult.tier,
-      terms_accepted: true,
-      terms_accepted_at: new Date().toISOString(),
-      is_online: false,
-    };
-    const { data, error } = await (worker
-      ? supabase.from("workers").update(profile).eq("worker_id", user.id)
-      : supabase
-          .from("workers")
-          .upsert({ worker_id: user.id, capacity: 1, standing: "good", ...profile })
-    )
-      .select(WORKER_COLUMNS)
-      .maybeSingle();
-    if (error || !data) {
-      console.error("[Onboarding] Profile save error:", error);
-      throw new Error("We couldn't save your profile. Please try again.");
+    const res = await fetch("/api/worker/onboard", {
+      method: "POST",
+      headers: await getAuthHeaders(supabase),
+      body: JSON.stringify({
+        attemptId: testResult.attemptId,
+        profile: { categories, skills, termsAccepted },
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.worker) {
+      console.error("[Onboarding] Profile save error:", data?.error);
+      throw new Error(data?.error || "We couldn't save your profile. Please try again.");
     }
-    setWorker(data as WorkerRow);
+    setWorker(data.worker as WorkerRow);
   };
 
   const handleSubmitKyc = async (values: KycValues) => {
@@ -225,9 +218,8 @@ export default function ExpertOnboardingPage() {
     if (!userId) return;
     let isMounted = true;
     supabase
-      .from("workers")
+      .rpc("get_my_worker")
       .select(WORKER_COLUMNS)
-      .eq("worker_id", userId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (!isMounted) return;

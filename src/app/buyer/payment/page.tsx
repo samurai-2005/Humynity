@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, CreditCard, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { useAuth, type AuthUser } from "@/components/auth/AuthProvider";
-import { getAuthHeaders } from "@/components/auth/api-headers";
 import { getErrorMessage } from "@/components/auth/errors";
 import { EscrowBreakdown } from "@/components/checkout/EscrowBreakdown";
 import {
+  confirmPayment,
   createEscrowHold,
-  dispatchPaidGig,
   getEscrowBreakdown,
   openRazorpayCheckout,
   type EscrowHold,
@@ -22,13 +21,6 @@ import {
   type TaskDraft,
 } from "@/components/checkout/task-draft";
 import { formatINR } from "@/components/ui/format";
-import { createClient } from "@/lib/supabase/client";
-
-/**
- * The matching window (5 minutes) starts when the order is created, not when it is paid, and dispatch
- * needs at least 60 seconds left. An order older than this is replaced instead of being reopened.
- */
-const MAX_ORDER_AGE_MS = 2 * 60 * 1000;
 
 type PaymentPhase = "idle" | "processing" | "paid" | "failed";
 
@@ -43,17 +35,12 @@ function Checkout({ draft, user }: { draft: TaskDraft; user: AuthUser }) {
   const router = useRouter();
   const [phase, setPhase] = useState<PaymentPhase>("idle");
   const [error, setError] = useState<string | null>(null);
-  const holdRef = useRef<{ hold: EscrowHold; createdAt: number } | null>(null);
+  const holdRef = useRef<EscrowHold | null>(null);
   const { total } = getEscrowBreakdown(draft.budgetInr);
 
-  /** Reuses a fresh unpaid order, so a retry doesn't leave duplicate tasks behind. */
+  /** Reuses the unpaid order, so a retry doesn't leave duplicate tasks behind. */
   const getHold = async (): Promise<EscrowHold> => {
-    const previous = holdRef.current;
-    if (previous && Date.now() - previous.createdAt < MAX_ORDER_AGE_MS) return previous.hold;
-
-    const createdAt = Date.now();
-    const hold = await createEscrowHold({
-      posterId: user.id,
+    holdRef.current ??= await createEscrowHold({
       title: draft.title,
       description: composeDescription(draft),
       baseBudget: draft.budgetInr,
@@ -61,21 +48,7 @@ function Checkout({ draft, user }: { draft: TaskDraft; user: AuthUser }) {
       category: draft.category,
       selectedSkills: draft.skills,
     });
-    holdRef.current = { hold, createdAt };
-
-    if (previous) {
-      // Best effort: an unpaid leftover only shows up as "Payment pending" in the buyer hub.
-      getAuthHeaders(createClient())
-        .then((headers) =>
-          fetch("/api/workspace/review", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({ gigId: previous.hold.gigId, action: "forfeit" }),
-          })
-        )
-        .catch((err) => console.error("[Payment] Stale order cleanup failed:", err));
-    }
-    return hold;
+    return holdRef.current;
   };
 
   const handlePay = async () => {
@@ -95,7 +68,7 @@ function Checkout({ draft, user }: { draft: TaskDraft; user: AuthUser }) {
       }
       setPhase("paid");
       clearTaskDraft();
-      await dispatchPaidGig(hold.gigId, result.paymentId, draft);
+      await confirmPayment(hold.gigId, result.proof);
       router.replace(`/buyer/radar?gigId=${hold.gigId}`);
     } catch (err) {
       setError(getErrorMessage(err, "Something went wrong with the payment. Please try again."));

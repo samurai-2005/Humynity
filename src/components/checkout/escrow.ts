@@ -1,4 +1,6 @@
-import { rememberPayment } from "@/components/checkout/task-draft";
+import { getAuthHeaders } from "@/components/auth/api-headers";
+import { rememberPayment, type PaymentProof } from "@/components/checkout/task-draft";
+import { createClient } from "@/lib/supabase/client";
 
 export const MIN_BUDGET_INR = 500;
 export const PLATFORM_FEE_PERCENT = 30;
@@ -10,9 +12,8 @@ export function getEscrowBreakdown(budgetInr: number) {
   return { budget, platformFee, total: budget + platformFee };
 }
 
-/** Body of POST /api/escrow/create-hold. */
+/** Body of POST /api/escrow/create-hold. The server takes the buyer from the session. */
 export interface CreateHoldPayload {
-  posterId: string;
   title: string;
   description: string;
   baseBudget: number;
@@ -37,7 +38,7 @@ export interface EscrowHold {
 export async function createEscrowHold(payload: CreateHoldPayload): Promise<EscrowHold> {
   const res = await fetch("/api/escrow/create-hold", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: await getAuthHeaders(createClient()),
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => null);
@@ -75,7 +76,7 @@ async function loadRazorpay(): Promise<RazorpayConstructor> {
 }
 
 export type CheckoutResult =
-  | { status: "paid"; paymentId: string }
+  | { status: "paid"; proof: PaymentProof }
   | { status: "dismissed"; reason: string | null };
 
 /** Opens Razorpay Checkout and resolves once the buyer pays or closes it. */
@@ -95,8 +96,11 @@ export async function openRazorpayCheckout(
       order_id: hold.orderId,
       prefill: { email, name },
       theme: { color: "#00AEEF" },
-      handler: (res: { razorpay_payment_id: string }) =>
-        resolve({ status: "paid", paymentId: res.razorpay_payment_id }),
+      handler: ({ razorpay_order_id, razorpay_payment_id, razorpay_signature }: PaymentProof) =>
+        resolve({
+          status: "paid",
+          proof: { razorpay_order_id, razorpay_payment_id, razorpay_signature },
+        }),
       modal: { ondismiss: () => resolve({ status: "dismissed", reason: lastFailure }) },
     });
     // Checkout stays open after a failure so the buyer can try another method.
@@ -107,40 +111,36 @@ export async function openRazorpayCheckout(
   });
 }
 
-/** Stores the payment on the gig and alerts the best-ranked specialist. */
-export async function dispatchGig(body: {
-  gigId: string;
-  paymentId?: string;
-  jobCategory?: string;
-  jobSkills?: string[];
-  jobTier?: string;
-}): Promise<{ status?: string; message?: string }> {
+/** Asks the server to alert the best-ranked specialist who hasn't seen this task yet. */
+export async function dispatchGig(gigId: string): Promise<{ status?: string; message?: string }> {
   const res = await fetch("/api/dispatch", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: await getAuthHeaders(createClient()),
+    body: JSON.stringify({ gigId }),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || "We couldn't alert a specialist. Please try again.");
   return data ?? {};
 }
 
-/** First dispatch after payment. A failure isn't fatal: /buyer/radar retries with the remembered payment id. */
-export async function dispatchPaidGig(
-  gigId: string,
-  paymentId: string,
-  task: { category: string; skills: string[]; budgetInr: number }
-): Promise<void> {
-  rememberPayment(gigId, paymentId);
+/** Has the server check the signature, capture the payment and start the search. Safe to repeat. */
+export async function verifyPayment(proof: PaymentProof): Promise<void> {
+  const res = await fetch("/api/escrow/verify", {
+    method: "POST",
+    headers: await getAuthHeaders(createClient()),
+    body: JSON.stringify(proof),
+  });
+  if (res.ok) return;
+  const data = await res.json().catch(() => null);
+  throw new Error(data?.error || "We couldn't confirm your payment yet. Please try again.");
+}
+
+/** First verification after checkout. A failure isn't fatal: /buyer/radar retries with the remembered proof. */
+export async function confirmPayment(gigId: string, proof: PaymentProof): Promise<void> {
+  rememberPayment(gigId, proof);
   try {
-    await dispatchGig({
-      gigId,
-      paymentId,
-      jobCategory: task.category,
-      jobSkills: task.skills,
-      jobTier: task.budgetInr >= 5000 ? "T4" : "T2",
-    });
+    await verifyPayment(proof);
   } catch (err) {
-    console.error("[Checkout] First dispatch failed:", err);
+    console.error("[Checkout] First verification failed:", err);
   }
 }

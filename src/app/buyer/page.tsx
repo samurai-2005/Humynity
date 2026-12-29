@@ -16,6 +16,7 @@ function describeGig(gig: BuyerGigRow): { label: string; tone: string; href: str
   const workplace = `/workplace/${gig.id}`;
   const radar = `/buyer/radar?gigId=${gig.id}`;
   switch (gig.status) {
+    case "pending_payment":
     case "searching":
       return gig.razorpay_payment_id
         ? { label: "Matching", tone: "bg-[#00AEEF]", href: radar, cta: "Open radar" }

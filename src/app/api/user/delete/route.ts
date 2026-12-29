@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { errorMessage } from "@/lib/server/auth";
 
 export async function POST() {
   try {
@@ -47,16 +48,40 @@ export async function POST() {
       }
     );
 
-    // 3. Delete database records linked to user
-    await supabaseAdmin.from("workers").delete().eq("worker_id", userId);
-    await supabaseAdmin.from("profiles").delete().eq("id", userId);
-
-    // 4. Cancel or detach any active searching gigs
-    await supabaseAdmin
+    // 3. Refuse while money or work is still in progress, on either side of a task
+    const { data: openGigs, error: openErr } = await supabaseAdmin
       .from("gigs")
-      .update({ status: "cancelled" })
+      .select("status, razorpay_payment_id")
+      .or(`poster_id.eq.${userId},worker_id.eq.${userId}`)
+      .in("status", ["searching", "unmatched", "locked", "delivered"]);
+    if (openErr) throw openErr;
+
+    if (openGigs.some((gig) => gig.status === "locked" || gig.status === "delivered")) {
+      return NextResponse.json(
+        { error: "You have tasks in progress. Finish or cancel them before you delete your account." },
+        { status: 409 }
+      );
+    }
+    // A paid search still holds the buyer's money. Cancelling it is what triggers the refund.
+    if (openGigs.some((gig) => gig.razorpay_payment_id)) {
+      return NextResponse.json(
+        { error: "You have paid tasks that are still open. Cancel them to get your refund first." },
+        { status: 409 }
+      );
+    }
+
+    // 4. Close unpaid tasks, then delete the records linked to the user. Stop at the first failure.
+    const { error: cancelErr } = await supabaseAdmin
+      .from("gigs")
+      .update({ status: "cancelled", lifecycle_state: "cancelled" })
       .eq("poster_id", userId)
-      .eq("status", "searching");
+      .in("status", ["pending_payment", "searching", "unmatched"])
+      .is("razorpay_payment_id", null);
+    if (cancelErr) throw cancelErr;
+    const { error: workerErr } = await supabaseAdmin.from("workers").delete().eq("worker_id", userId);
+    if (workerErr) throw workerErr;
+    const { error: profileErr } = await supabaseAdmin.from("profiles").delete().eq("id", userId);
+    if (profileErr) throw profileErr;
 
     // 5. Permanently remove the user from auth.users
     const { error: deleteAuthErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
@@ -70,10 +95,10 @@ export async function POST() {
     }
 
     return NextResponse.json({ success: true, message: "Account deleted successfully." });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[Account Delete Route Error]:", err);
     return NextResponse.json(
-      { error: err.message || "Server error processing deletion." },
+      { error: errorMessage(err, "Server error processing deletion.") },
       { status: 500 }
     );
   }

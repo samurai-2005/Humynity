@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { EscrowBreakdown } from "@/components/checkout/EscrowBreakdown";
 import {
+  confirmPayment,
   createEscrowHold,
-  dispatchPaidGig,
   openRazorpayCheckout,
 } from "@/components/checkout/escrow";
+import { getAuthHeaders } from "@/components/auth/api-headers";
 import { getErrorMessage } from "@/components/auth/errors";
 import { createClient } from "@/lib/supabase/client";
 
@@ -95,7 +96,7 @@ export default function VibeDebugPage() {
     try {
       const res = await fetch("/api/ai/triage", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders(supabase),
         body: JSON.stringify({ manifest: manifestText }),
       });
 
@@ -157,14 +158,12 @@ export default function VibeDebugPage() {
         return;
       }
 
-      const category = "Code Review";
       const hold = await createEscrowHold({
-        posterId: user.id,
         title: title.trim(),
         description: description.trim(),
         baseBudget: parsedBudget,
         timeLimit: Number(timeLimit),
-        category,
+        category: "Code Review",
         selectedSkills: skills,
         executionMode,
         modeRationale,
@@ -178,11 +177,7 @@ export default function VibeDebugPage() {
         setIsSubmitting(false);
         return;
       }
-      await dispatchPaidGig(hold.gigId, result.paymentId, {
-        category,
-        skills,
-        budgetInr: parsedBudget,
-      });
+      await confirmPayment(hold.gigId, result.proof);
       router.replace(`/buyer/radar?gigId=${hold.gigId}`);
     } catch (err) {
       setErrorMsg(getErrorMessage(err, "An unexpected error occurred."));

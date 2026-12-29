@@ -1,44 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-);
-
-async function getAuthenticatedUser(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ")) {
-    const token = authHeader.slice(7).trim();
-    if (token) {
-      const { data, error } = await supabase.auth.getUser(token);
-      if (!error && data?.user) return data.user;
-    }
-  }
-
-  try {
-    const cookieStore = await cookies();
-    for (const c of cookieStore.getAll()) {
-      if (/^sb-.*-auth-token$/.test(c.name) && c.value) {
-        const raw = c.value.startsWith("base64-")
-          ? Buffer.from(c.value.slice(7), "base64").toString("utf8")
-          : c.value;
-        const parsed = JSON.parse(raw);
-        const token = Array.isArray(parsed) ? parsed[0] : parsed?.access_token;
-        if (typeof token === "string" && token) {
-          const { data, error } = await supabase.auth.getUser(token);
-          if (!error && data?.user) return data.user;
-        }
-      }
-    }
-  } catch {
-    // Ignore malformed cookies
-  }
-
-  return null;
-}
+import { errorMessage, getAuthenticatedUser, supabaseAdmin as supabase } from "@/lib/server/auth";
+import { isRazorpayTestMode } from "@/lib/server/razorpay";
 
 export async function POST(req: Request) {
   try {
@@ -119,19 +81,24 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      if (existingWorker.pan_number === normalizedPan && existingWorker.is_pan_verified) {
-        finalPanVerified = true;
-      } else {
+      // A verified status belongs to one PAN. A different PAN has to be verified again.
+      if (existingWorker.pan_number !== normalizedPan) {
         finalPan = normalizedPan;
+        finalPanVerified = false;
       }
     }
 
     const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
     const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
-    const isTestMode = !keyId || keyId.startsWith("rzp_test_");
+    const isTestMode = isRazorpayTestMode();
+    if (!keyId || !keySecret) {
+      return NextResponse.json({ error: "Payout service is not configured." }, { status: 503 });
+    }
     const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
 
     let contactId = existingWorker.razorpay_contact_id || "";
+    // Simulated contacts from test mode don't exist in live mode.
+    if (!isTestMode && contactId.startsWith("cont_test_")) contactId = "";
     if (!contactId) {
       try {
         const contactRes = await fetch("https://api.razorpay.com/v1/contacts", {
@@ -262,8 +229,8 @@ export async function POST(req: Request) {
       mode: isTestMode ? "test" : "live",
       message: "Payout beneficiary securely saved.",
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[Payout Setup Route Error]:", err);
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

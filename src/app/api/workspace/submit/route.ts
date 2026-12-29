@@ -1,44 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-);
-
-async function getAuthenticatedUser(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ")) {
-    const token = authHeader.slice(7).trim();
-    if (token) {
-      const { data, error } = await supabase.auth.getUser(token);
-      if (!error && data?.user) return data.user;
-    }
-  }
-
-  try {
-    const cookieStore = await cookies();
-    for (const c of cookieStore.getAll()) {
-      if (/^sb-.*-auth-token$/.test(c.name) && c.value) {
-        const raw = c.value.startsWith("base64-")
-          ? Buffer.from(c.value.slice(7), "base64").toString("utf8")
-          : c.value;
-        const parsed = JSON.parse(raw);
-        const token = Array.isArray(parsed) ? parsed[0] : parsed?.access_token;
-        if (typeof token === "string" && token) {
-          const { data, error } = await supabase.auth.getUser(token);
-          if (!error && data?.user) return data.user;
-        }
-      }
-    }
-  } catch {
-    // Ignore malformed cookies
-  }
-
-  return null;
-}
+import { errorMessage, getAuthenticatedUser, supabaseAdmin as supabase } from "@/lib/server/auth";
+import { syncWorkerCapacity } from "@/lib/server/capacity";
 
 function isValidHttpUrl(value: string | null): boolean {
   if (!value) return true;
@@ -127,18 +89,15 @@ export async function POST(req: Request) {
       );
     }
 
-    await supabase
-      .from("workers")
-      .update({ capacity: 1 })
-      .eq("worker_id", user.id);
+    await syncWorkerCapacity(user.id);
 
     return NextResponse.json({
       success: true,
-      message: "Work submitted successfully. Capacity restored to 1.",
+      message: "Work submitted successfully.",
       gig: updatedGig,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[Workspace Submit] Exception:", err);
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

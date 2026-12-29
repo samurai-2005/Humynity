@@ -1,3 +1,5 @@
+import "server-only";
+
 /** One question: prompt, correct answer, then three wrong answers. Options are shuffled when shown. */
 export type BankQuestion = [
   prompt: string,

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Clock, RotateCcw, X } from "lucide-react";
+import { getAuthHeaders } from "@/components/auth/api-headers";
+import { getErrorMessage } from "@/components/auth/errors";
 import {
-  buildSkillTest,
-  evaluateSkillTest,
   PASS_SCORE,
   TEST_DURATION_SECONDS,
   TEST_QUESTION_COUNT,
@@ -14,12 +14,14 @@ import {
 } from "@/components/onboarding/skill-test";
 import {
   CARD_CLASS,
+  ErrorNote,
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
   StepHeading,
   TEXT_BUTTON_CLASS,
 } from "@/components/onboarding/ui";
 import { formatDuration } from "@/components/ui/format";
+import { createClient } from "@/lib/supabase/client";
 
 const LOW_TIME_SECONDS = 120;
 
@@ -31,7 +33,10 @@ interface StepSkillTestProps {
   onBack: () => void;
 }
 
+type Answers = Record<string, number>;
+
 interface ActiveTest {
+  attemptId: string;
   questions: SkillTestQuestion[];
   endsAt: number;
 }
@@ -45,27 +50,70 @@ export function StepSkillTest({
 }: StepSkillTestProps) {
   const [test, setTest] = useState<ActiveTest | null>(null);
 
-  const startTest = () =>
+  const supabase = useMemo(() => createClient(), []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+
+  /** Runs one request at a time. Resolves to null after showing the error. */
+  const post = async (url: string, body: unknown) => {
+    if (busyRef.current) return null;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: await getAuthHeaders(supabase),
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error);
+      return data;
+    } catch (err) {
+      setError(getErrorMessage(err, "That didn't work. Check your connection and try again."));
+      return null;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const startTest = async () => {
+    const data = await post("/api/worker/skill-test", { domains });
+    if (!data) return;
     setTest({
-      questions: buildSkillTest(domains),
-      endsAt: Date.now() + TEST_DURATION_SECONDS * 1000,
+      attemptId: data.attemptId,
+      questions: data.questions,
+      endsAt: Date.now() + data.durationSeconds * 1000,
     });
+  };
+
+  const submitTest = async (attemptId: string, answers: Answers, autoSubmitted: boolean) => {
+    if (busyRef.current) return;
+    const data = await post("/api/worker/onboard", { attemptId, answers, autoSubmitted });
+    if (data) onResult(data.result);
+    // After a failed manual submit the answers stay, so the button can be pressed again.
+    if (data || autoSubmitted) setTest(null);
+  };
 
   if (test) {
     return (
       <ActiveTestView
         test={test}
-        onExit={() => setTest(null)}
-        onFinish={(next) => {
-          onResult(next);
+        busy={busy}
+        error={error}
+        onExit={() => {
+          setError(null);
           setTest(null);
         }}
+        onFinish={(answers, autoSubmitted) => submitTest(test.attemptId, answers, autoSubmitted)}
       />
     );
   }
 
   if (result) {
-    return <ResultView result={result} onRetake={startTest} onContinue={onContinue} onBack={onBack} />;
+    return <ResultView result={result} busy={busy} error={error} onRetake={startTest} onContinue={onContinue} onBack={onBack} />;
   }
 
   return (
@@ -90,13 +138,14 @@ export function StepSkillTest({
         The timer starts when you press Start, and your answers are submitted when it reaches zero. You can
         change answers before you submit, and retake the test if you don&apos;t pass.
       </p>
+      {error && <ErrorNote message={error} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={onBack} className={SECONDARY_BUTTON_CLASS}>
           <ArrowLeft className="w-3.5 h-3.5" />
           Back
         </button>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={startTest} className={PRIMARY_BUTTON_CLASS}>
+          <button type="button" onClick={startTest} disabled={busy} className={PRIMARY_BUTTON_CLASS}>
             Start skill test
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -108,17 +157,21 @@ export function StepSkillTest({
 
 function ActiveTestView({
   test,
+  busy,
+  error,
   onFinish,
   onExit,
 }: {
   test: ActiveTest;
-  onFinish: (result: SkillTestResult) => void;
+  busy: boolean;
+  error: string | null;
+  onFinish: (answers: Answers, autoSubmitted: boolean) => void;
   onExit: () => void;
 }) {
   const { questions, endsAt } = test;
   const [now, setNow] = useState(() => Date.now());
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Answers>({});
 
   // Counting to a fixed end time stays accurate when the browser slows timers in background tabs.
   const secondsLeft = Math.max(0, Math.ceil((endsAt - now) / 1000));
@@ -130,9 +183,10 @@ function ActiveTestView({
   }, []);
 
   useEffect(() => {
-    if (isTimeUp) onFinish(evaluateSkillTest(questions, answers, true));
-    // onFinish unmounts this view, so it runs once with the answers given by then.
-  }, [answers, isTimeUp, onFinish, questions]);
+    // Also runs when a manual submit was still in flight at zero and then failed. onFinish ignores
+    // calls while a request is running, and unmounts this view after an automatic one.
+    if (isTimeUp && !busy) onFinish(answers, true);
+  }, [answers, busy, isTimeUp, onFinish]);
 
   const question = questions[index];
   const isLast = index === questions.length - 1;
@@ -212,6 +266,8 @@ function ActiveTestView({
         </div>
       </fieldset>
 
+      {error && <ErrorNote message={error} />}
+
       <div className="pt-4 border-t border-[#0A0A0A]/15 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -227,8 +283,8 @@ function ActiveTestView({
         {isLast ? (
           <button
             type="button"
-            disabled={answeredCount < questions.length}
-            onClick={() => onFinish(evaluateSkillTest(questions, answers, false))}
+            disabled={busy || answeredCount < questions.length}
+            onClick={() => onFinish(answers, false)}
             className={PRIMARY_BUTTON_CLASS}
           >
             Submit answers
@@ -247,11 +303,15 @@ function ActiveTestView({
 
 function ResultView({
   result,
+  busy,
+  error,
   onRetake,
   onContinue,
   onBack,
 }: {
   result: SkillTestResult;
+  busy: boolean;
+  error: string | null;
   onRetake: () => void;
   onContinue: () => void;
   onBack: () => void;
@@ -315,6 +375,8 @@ function ResultView({
         ))}
       </ul>
 
+      {error && <ErrorNote message={error} />}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={onBack} className={SECONDARY_BUTTON_CLASS}>
           <ArrowLeft className="w-3.5 h-3.5" />
@@ -324,6 +386,7 @@ function ResultView({
           <button
             type="button"
             onClick={onRetake}
+            disabled={busy}
             className={passed ? TEXT_BUTTON_CLASS : PRIMARY_BUTTON_CLASS}
           >
             {!passed && <RotateCcw className="w-4 h-4" />}
