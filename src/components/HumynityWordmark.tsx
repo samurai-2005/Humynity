@@ -12,7 +12,7 @@ export function HumynityWordmark({
   return (
     <span
       className={`font-brand-humynity font-brand-serif inline-flex items-baseline select-none normal-case font-bold tracking-[-0.02em] text-[#0A0A0A] ${className}`}
-      style={{ fontFamily: "var(--font-brand-serif), Georgia, serif" }}
+      style={{ fontFamily: "var(--font-brand-serif-ext), var(--font-brand-serif), Georgia, serif" }}
     >
       Humynity
       {showDot && (

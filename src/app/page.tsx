@@ -71,7 +71,7 @@ export default function Home() {
       <div className="animate-fade-up max-w-3xl mb-6 space-y-2.5 sm:space-y-3">
         <h1
           className="text-6xl sm:text-7xl md:text-[5.25rem] font-normal tracking-[-0.02em] text-[#0A0A0A] leading-[1.03]"
-          style={{ fontFamily: "var(--font-hero-serif), Georgia, serif" }}
+          style={{ fontFamily: "var(--font-hero-serif-ext), var(--font-hero-serif), Georgia, serif" }}
         >
           <span className="inline-block -rotate-[14deg] origin-center">O</span>ne task.
           <br />

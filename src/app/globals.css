@@ -11,9 +11,9 @@
   --yellow: #FFF200;
   --black: #0A0A0A;
   --white: #FFFFFF;
-  --display: var(--font-display), "Fraunces", Georgia, serif;
-  --body: var(--font-body), "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: var(--font-mono), "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --display: var(--font-display-ext), var(--font-display), "Fraunces", Georgia, serif;
+  --body: var(--font-body-ext), var(--font-body), "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: var(--font-mono-ext), var(--font-mono), "JetBrains Mono", ui-monospace, Menlo, monospace;
   color-scheme: light;
 
   /* Semantic aliases mapped strictly to humynity.co tokens (pure white surfaces) */
@@ -35,9 +35,9 @@
 
 @theme inline {
   /* Typography */
-  --font-sans: var(--font-body), "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: var(--font-display), "Fraunces", Georgia, serif;
-  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --font-sans: var(--font-body-ext), var(--font-body), "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-display-ext), var(--font-display), "Fraunces", Georgia, serif;
+  --font-mono: var(--font-mono-ext), var(--font-mono), "JetBrains Mono", ui-monospace, Menlo, monospace;
 
   /* Colors */
   --color-cyan: var(--cyan);
@@ -123,11 +123,11 @@
   }
 
   .font-brand-serif {
-    font-family: var(--font-brand-serif), Georgia, serif;
+    font-family: var(--font-brand-serif-ext), var(--font-brand-serif), Georgia, serif;
   }
 
   .font-brand-humynity {
-    font-family: var(--font-brand-serif), Georgia, serif;
+    font-family: var(--font-brand-serif-ext), var(--font-brand-serif), Georgia, serif;
     font-weight: 700;
     letter-spacing: -0.02em;
     text-transform: none;
