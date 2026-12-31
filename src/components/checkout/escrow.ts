@@ -135,6 +135,23 @@ export async function verifyPayment(proof: PaymentProof): Promise<void> {
   throw new Error(data?.error || "We couldn't confirm your payment yet. Please try again.");
 }
 
+/** Controls the test-mode button only. /api/escrow/test-bypass does its own check of the key. */
+export const IS_RAZORPAY_TEST_MODE = Boolean(
+  process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.startsWith("rzp_test_")
+);
+
+/** Test keys only: has the server mark the task as paid without opening Razorpay. */
+export async function bypassPayment(gigId: string): Promise<void> {
+  const res = await fetch("/api/escrow/test-bypass", {
+    method: "POST",
+    headers: await getAuthHeaders(createClient()),
+    body: JSON.stringify({ gigId }),
+  });
+  if (res.ok) return;
+  const data = await res.json().catch(() => null);
+  throw new Error(data?.error || "We couldn't bypass the payment. Please try again.");
+}
+
 /** First verification after checkout. A failure isn't fatal: /buyer/radar retries with the remembered proof. */
 export async function confirmPayment(gigId: string, proof: PaymentProof): Promise<void> {
   rememberPayment(gigId, proof);

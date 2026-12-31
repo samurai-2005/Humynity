@@ -8,9 +8,11 @@ import { useAuth, type AuthUser } from "@/components/auth/AuthProvider";
 import { getErrorMessage } from "@/components/auth/errors";
 import { EscrowBreakdown } from "@/components/checkout/EscrowBreakdown";
 import {
+  bypassPayment,
   confirmPayment,
   createEscrowHold,
   getEscrowBreakdown,
+  IS_RAZORPAY_TEST_MODE,
   openRazorpayCheckout,
   type EscrowHold,
 } from "@/components/checkout/escrow";
@@ -72,6 +74,21 @@ function Checkout({ draft, user }: { draft: TaskDraft; user: AuthUser }) {
       router.replace(`/buyer/radar?gigId=${hold.gigId}`);
     } catch (err) {
       setError(getErrorMessage(err, "Something went wrong with the payment. Please try again."));
+      setPhase("failed");
+    }
+  };
+
+  const handleBypass = async () => {
+    setPhase("processing");
+    setError(null);
+    try {
+      const hold = await getHold();
+      await bypassPayment(hold.gigId);
+      setPhase("paid");
+      clearTaskDraft();
+      router.replace(`/buyer/radar?gigId=${hold.gigId}`);
+    } catch (err) {
+      setError(getErrorMessage(err, "The payment bypass failed. Please try again."));
       setPhase("failed");
     }
   };
@@ -166,6 +183,16 @@ function Checkout({ draft, user }: { draft: TaskDraft; user: AuthUser }) {
                   ? "Waiting for payment..."
                   : `${phase === "failed" ? "Try again" : "Pay"} · ${formatINR(total)}`}
               </button>
+              {IS_RAZORPAY_TEST_MODE && (
+                <button
+                  type="button"
+                  disabled={phase === "processing"}
+                  onClick={handleBypass}
+                  className="btn-tactile w-full h-11 rounded-pill border-[1.5px] border-[#0A0A0A] bg-white text-[#0A0A0A] text-xs font-bold shadow-[0_2px_0_#0A0A0A] inline-flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  Bypass Payment (Test Mode)
+                </button>
+              )}
               <p className="text-[11px] text-center text-[#0A0A0A]/65">
                 Paid securely through Razorpay: UPI, cards, netbanking, or wallets.
               </p>
