@@ -16,6 +16,14 @@ export function isRazorpayTestMode(): boolean {
   return (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "").startsWith("rzp_test_");
 }
 
+/**
+ * Payments made up by /api/escrow/test-bypass, which Razorpay has never heard of. Real IDs have no second
+ * underscore, and with live keys this is always false, so those always go to Razorpay.
+ */
+function isBypassedTestPayment(paymentId: string): boolean {
+  return isRazorpayTestMode() && paymentId.startsWith("pay_test_");
+}
+
 /** Calls the Razorpay API. Never throws: network failures come back as status 0. */
 export async function razorpayRequest(
   path: string,
@@ -64,6 +72,8 @@ const toPaise = (rupees: number | string | null) => Math.round((Number(rupees) |
  * been refunded, then captures it if it is only authorized. Returns an error message, or null on success.
  */
 export async function ensurePaymentCaptured(gig: PaidGig, paymentId: string): Promise<string | null> {
+  if (isBypassedTestPayment(paymentId)) return null;
+
   const path = `/payments/${encodeURIComponent(paymentId)}`;
   const expected = toPaise(gig.total_escrow);
 
@@ -98,6 +108,10 @@ export type RefundResult =
 
 /** Refunds a captured payment in full. Calling it again after a successful refund is safe. */
 export async function refundPayment(paymentId: string, gigId: string): Promise<RefundResult> {
+  if (isBypassedTestPayment(paymentId)) {
+    return { ok: true, refundId: `rfnd_test_${Date.now()}`, status: "refunded" };
+  }
+
   const path = `/payments/${encodeURIComponent(paymentId)}`;
   const lookup = await razorpayRequest(path);
   if (!lookup.ok) return { ok: false, error: lookup.error ?? "Payment lookup failed." };
